@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0c130f" />
+  <meta name="theme-color" content="#0b110e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="Mundo Mágico AR — Visor WebAR y Videoguía del Museo de Arte La Aldea Mágica y La Casa del Duende, Baños de Agua Santa, Ecuador." />
+  <meta name="description" content="Mundo Mágico AR — Museo de Arte La Aldea Mágica, Baños de Agua Santa, Ecuador." />
   <link rel="icon" type="image/png" sizes="48x48" href="../assets/brand/favicon-lcd-48.png" />
-  <title>Mundo Mágico AR · Museo de Arte La Aldea Mágica</title>
+  <title>Mundo Mágico AR · La Aldea Mágica</title>
 
   <link rel="stylesheet" href="./styles.css" />
 
@@ -23,293 +23,72 @@
   </script>
 </head>
 <body>
-  <!-- AR WebGL + Camera Mount -->
+  <!-- Camera + WebGL AR Stage -->
   <div id="ar-stage" class="ar-stage" aria-hidden="true"></div>
 
-  <!-- Welcome / Museum Portal Overlay -->
+  <!-- Single Shared Media Element (unlocked once on 'Comenzar' tap for iOS Safari & Android sound autoplay) -->
+  <div id="videoguide-overlay" class="vg-overlay is-hidden" role="dialog" aria-modal="true" aria-label="Reproducción de video">
+    <video
+      id="shared-video"
+      class="shared-video"
+      playsinline
+      webkit-playsinline
+      preload="none"
+      crossorigin="anonymous"
+    ></video>
+  </div>
+
+  <!-- Entry Screen: Strictly emblem, title, and a single 'Comenzar' button -->
   <main id="welcome-screen" class="welcome-screen" role="main">
-    <div class="welcome-card">
-      <header class="welcome-header">
-        <div class="museum-badge">
-          <img class="brand-emblem" src="../assets/brand/favicon-lcd-48.png" alt="La Casa del Duende" width="28" height="28" />
-          <span class="eyebrow" data-i18n="institution">Museo de Arte La Aldea Mágica · La Casa del Duende</span>
-        </div>
-        <div class="lang-switch" role="group" aria-label="Idioma / Language">
-          <button type="button" class="lang-btn is-active" data-lang="es" aria-pressed="true">ES</button>
-          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
-        </div>
-      </header>
+    <div class="welcome-content">
+      <img class="brand-emblem" src="../assets/brand/favicon-lcd-48.png" alt="La Casa del Duende" width="56" height="56" />
+      <p class="museum-eyebrow">Museo de Arte La Aldea Mágica</p>
+      <h1 class="brand-title">Mundo Mágico <em>AR</em></h1>
+      <p id="collection-subtitle" class="collection-subtitle">La Aldea Mágica — Videoguía</p>
 
-      <div class="brand-lockup">
-        <h1 class="brand-title">Mundo Mágico <span class="accent">AR</span></h1>
-        <p id="collection-heading" class="collection-heading">La Aldea Mágica — Videoguía</p>
-        <p class="brand-location">Baños de Agua Santa · Ecuador</p>
-      </div>
+      <button type="button" id="btn-start" class="btn-start" disabled>
+        Comenzar
+      </button>
 
-      <p class="welcome-lead" data-i18n="welcomeLead">
-        Apunta la cámara hacia los marcadores de la colección para activar el video en realidad aumentada o en modo videoguía, directamente en tu navegador.
-      </p>
-
-      <!-- Collection Selector -->
-      <div class="selector-group">
-        <label class="selector-label" for="collection-select" data-i18n="collectionLabel">Colección activa</label>
-        <select id="collection-select" class="collection-select" aria-label="Seleccionar colección"></select>
-      </div>
-
-      <!-- Dual Playback Mode Selector -->
-      <div class="selector-group">
-        <span class="selector-label" data-i18n="playbackModeLabel">Modo de reproducción</span>
-        <div class="mode-grid" role="group" aria-label="Modo de reproducción">
-          <button type="button" class="mode-card is-active" data-playback-mode="ar" aria-pressed="true">
-            <strong data-i18n="modeAr">Realidad aumentada</strong>
-            <span data-i18n="modeArDesc">Video anclado sobre la obra</span>
-          </button>
-          <button type="button" class="mode-card" data-playback-mode="videoguide" aria-pressed="false">
-            <strong data-i18n="modeVideoguide">Videoguía</strong>
-            <span data-i18n="modeVideoguideDesc">Pantalla completa al reconocer</span>
-          </button>
-        </div>
-      </div>
-
-      <div id="catalog-summary" class="catalog-pill" aria-live="polite">
-        <span class="dot"></span>
-        <span id="catalog-summary-text" data-i18n="loadingCatalog">Cargando colección…</span>
-      </div>
-
-      <div class="welcome-actions">
-        <button type="button" id="btn-start-ar" class="btn-primary" disabled>
-          <span class="btn-label" data-i18n="startExperience">Comenzar experiencia</span>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-
-        <button type="button" id="btn-open-accessible" class="btn-secondary">
-          <span data-i18n="accessibleMode">Galería sin cámara (accesible)</span>
-        </button>
-      </div>
-
-      <footer class="welcome-footer">
-        <p class="privacy-note" data-i18n="privacyNote">
-          Sin aplicaciones ni registro. La cámara se procesa localmente en tu dispositivo y nunca se envían imágenes a servidores.
-        </p>
-        <div class="welcome-links">
-          <a id="link-demo-markers" href="../demo/" class="subtle-link" data-i18n="openDemo">Marcadores imprimibles</a>
-          <span class="sep" aria-hidden="true">·</span>
-          <a href="../studio/" class="subtle-link" data-i18n="openStudio">AR Studio</a>
-          <span class="sep" aria-hidden="true">·</span>
-          <a href="../" class="subtle-link" data-i18n="projectPortal">Inicio</a>
-        </div>
-      </footer>
+      <p id="welcome-status" class="welcome-status" aria-live="polite"></p>
     </div>
   </main>
 
-  <!-- Active AR / Scanner HUD -->
-  <div id="ar-hud" class="ar-hud is-hidden" aria-live="polite">
-    <header class="hud-top">
-      <div class="hud-brand">
-        <span class="hud-dot" id="hud-status-dot"></span>
-        <img class="hud-emblem" src="../assets/brand/favicon-lcd-48.png" alt="" width="20" height="20" />
-        <span id="hud-collection-title" class="hud-title">La Aldea Mágica</span>
-      </div>
-      <div class="hud-top-actions">
-        <button type="button" id="hud-mode-toggle" class="icon-pill icon-pill--gold" title="Cambiar modo AR / Videoguía">AR</button>
-        <button type="button" id="hud-lang-toggle" class="icon-pill" aria-label="Cambiar idioma">ES</button>
-        <button type="button" id="hud-accessible-btn" class="icon-pill" title="Galería sin cámara" aria-label="Galería sin cámara">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" />
-            <polygon points="10,9 16,12 10,15" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-        <button type="button" id="hud-exit-btn" class="icon-pill icon-pill--danger" title="Finalizar experiencia" aria-label="Finalizar experiencia">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <div id="ar-loading" class="ar-loading is-hidden" role="status">
-      <div class="spinner" aria-hidden="true"></div>
-      <p id="ar-loading-text" data-i18n="initializingCamera">Iniciando cámara y motor de reconocimiento…</p>
-    </div>
-
-    <div id="scan-guide" class="scan-guide is-hidden">
-      <div class="scan-frame" aria-hidden="true">
-        <span class="corner tl"></span>
-        <span class="corner tr"></span>
-        <span class="corner bl"></span>
-        <span class="corner br"></span>
-        <span class="scan-line"></span>
-      </div>
-      <p class="scan-caption" data-i18n="scanningPrompt">Apunta la cámara hacia un marcador de la colección</p>
-    </div>
-
-    <div id="recognized-banner" class="recognized-banner is-hidden" role="status">
-      <span class="recognized-tag" data-i18n="artworkRecognized">Estación reconocida</span>
-      <strong id="recognized-title" class="recognized-title"></strong>
-      <span id="recognized-room" class="recognized-room"></span>
-    </div>
-
-    <button type="button" id="tap-to-play-btn" class="tap-to-play is-hidden">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <polygon points="7,5 19,12 7,19" />
-      </svg>
-      <span data-i18n="tapToPlay">Tocar para reproducir video</span>
-    </button>
-
-    <div id="subtitle-bar" class="subtitle-bar is-hidden" role="region" aria-live="polite" aria-label="Subtítulos">
-      <span id="subtitle-text" class="subtitle-text"></span>
-    </div>
-
-    <nav id="hud-dock" class="hud-dock is-hidden" aria-label="Controles de estación">
-      <button type="button" id="btn-sound" class="dock-btn" aria-pressed="false">
-        <svg id="icon-sound-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M11 5L6 9H2v6h4l5 4V5z" stroke-linejoin="round" />
-          <line x1="23" y1="9" x2="17" y2="15" stroke-linecap="round" />
-          <line x1="17" y1="9" x2="23" y2="15" stroke-linecap="round" />
-        </svg>
-        <svg id="icon-sound-on" class="is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M11 5L6 9H2v6h4l5 4V5z" stroke-linejoin="round" />
-          <path d="M15.5 8.5a5 5 0 010 7M19 5a9.5 9.5 0 010 14" stroke-linecap="round" />
-        </svg>
-        <span id="btn-sound-label" data-i18n="unmute">Activar sonido</span>
-      </button>
-
-      <button type="button" id="btn-playpause" class="dock-btn" aria-pressed="true">
-        <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <rect x="6" y="5" width="4" height="14" rx="1" />
-          <rect x="14" y="5" width="4" height="14" rx="1" />
-        </svg>
-        <svg id="icon-play" class="is-hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <polygon points="7,5 19,12 7,19" />
-        </svg>
-        <span id="btn-playpause-label" data-i18n="pause">Pausar</span>
-      </button>
-
-      <button type="button" id="btn-cc" class="dock-btn is-active" aria-pressed="true">
-        <span class="cc-badge">CC</span>
-        <span data-i18n="subtitles">Subtítulos</span>
-      </button>
-
-      <button type="button" id="btn-info" class="dock-btn">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <line x1="12" y1="11" x2="12" y2="16" stroke-linecap="round" />
-          <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
-        </svg>
-        <span data-i18n="artworkInfo">Ficha</span>
-      </button>
-    </nav>
+  <!-- Minimalist Loading State -->
+  <div id="ar-loading" class="ar-loading is-hidden" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
   </div>
 
-  <!-- Fullscreen Videoguide Overlay (Playback Mode 2: triggered upon image recognition) -->
-  <section id="videoguide-overlay" class="vg-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="vg-title">
-    <header class="vg-header">
-      <div class="vg-titles">
-        <span class="eyebrow" id="vg-room"></span>
-        <h2 id="vg-title" class="vg-title"></h2>
-      </div>
-      <div class="vg-header-actions">
-        <button type="button" id="vg-info-btn" class="icon-pill" title="Ficha" aria-label="Ficha">i</button>
-        <button type="button" id="vg-close-btn" class="btn-resume-scan" data-i18n="vgResumeScan">Seguir recorriendo</button>
-      </div>
-    </header>
-
-    <div class="vg-stage">
-      <video
-        id="vg-video"
-        controls
-        playsinline
-        webkit-playsinline
-        preload="auto"
-        crossorigin="anonymous"
-      ></video>
-      <button type="button" id="vg-sound-btn" class="vg-sound-pill is-hidden">
-        🔊 <span data-i18n="vgEnableSound">Activar sonido</span>
-      </button>
+  <!-- Discreet Scanner Guide -->
+  <div id="scan-guide" class="scan-guide is-hidden" aria-live="polite">
+    <div class="scan-frame" aria-hidden="true">
+      <span class="corner tl"></span>
+      <span class="corner tr"></span>
+      <span class="corner bl"></span>
+      <span class="corner br"></span>
     </div>
-  </section>
+    <p class="scan-caption">Apunta hacia la imagen</p>
+  </div>
 
-  <!-- Curatorial Info Bottom Sheet -->
-  <aside id="info-sheet" class="sheet is-hidden" role="dialog" aria-modal="true" aria-labelledby="info-sheet-title">
-    <div class="sheet-backdrop" data-close-sheet="info"></div>
-    <div class="sheet-panel">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <div class="sheet-header">
-        <div>
-          <p id="info-sheet-room" class="sheet-eyebrow"></p>
-          <h2 id="info-sheet-title" class="sheet-title"></h2>
-        </div>
-        <button type="button" class="icon-close" data-close-sheet="info" aria-label="Cerrar">✕</button>
-      </div>
-      <div class="sheet-body">
-        <p id="info-sheet-meta" class="sheet-meta"></p>
-        <p id="info-sheet-desc" class="sheet-desc"></p>
-        <p id="info-sheet-credits" class="sheet-credits"></p>
-      </div>
-      <div class="sheet-footer">
-        <button type="button" id="btn-info-accessible" class="btn-secondary btn-compact" data-i18n="watchAccessible">
-          Abrir en galería accesible
-        </button>
-      </div>
-    </div>
-  </aside>
+  <!-- Playback Controls: ONLY Close (✕) visible; Sound/Play shown ONLY if browser policy demands a tap -->
+  <button type="button" id="btn-close-playback" class="btn-close-playback is-hidden" aria-label="Cerrar video y volver al escáner">
+    ✕
+  </button>
 
-  <!-- Accessible Conventional Playback Modal -->
-  <section id="accessible-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="accessible-title">
-    <div class="modal-backdrop" data-close-modal="accessible"></div>
-    <div class="modal-panel">
-      <header class="modal-header">
-        <div>
-          <span class="eyebrow" data-i18n="accessibleEyebrow">Galería accesible · Sin cámara</span>
-          <h2 id="accessible-title" class="modal-title" data-i18n="accessibleHeading">Estaciones de la colección</h2>
-        </div>
-        <button type="button" class="icon-close" data-close-modal="accessible" aria-label="Cerrar">✕</button>
-      </header>
+  <button type="button" id="btn-enable-sound" class="btn-floating is-hidden" aria-label="Activar sonido">
+    Activar sonido
+  </button>
 
-      <div class="modal-body">
-        <div id="accessible-list" class="artwork-selector" role="tablist" aria-label="Seleccionar estación"></div>
+  <button type="button" id="btn-tap-play" class="btn-floating is-hidden" aria-label="Reproducir">
+    Tocar para reproducir
+  </button>
 
-        <article id="accessible-player-card" class="accessible-card">
-          <div class="accessible-media-wrap">
-            <video
-              id="accessible-video"
-              controls
-              playsinline
-              webkit-playsinline
-              preload="metadata"
-              crossorigin="anonymous"
-            ></video>
-          </div>
-          <div class="accessible-copy">
-            <p id="accessible-room" class="sheet-eyebrow"></p>
-            <h3 id="accessible-artwork-title"></h3>
-            <p id="accessible-meta" class="sheet-meta"></p>
-            <p id="accessible-desc" class="sheet-desc"></p>
-            <p id="accessible-credits" class="sheet-credits"></p>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Error Modal -->
-  <section id="error-modal" class="modal is-hidden" role="alertdialog" aria-modal="true" aria-labelledby="error-title">
-    <div class="modal-backdrop"></div>
-    <div class="modal-panel modal-panel--compact">
-      <header class="modal-header">
-        <h2 id="error-title" class="modal-title"></h2>
-      </header>
-      <div class="modal-body">
-        <p id="error-message" class="sheet-desc"></p>
-        <p id="error-hint" class="sheet-meta"></p>
-        <div class="error-actions">
-          <button type="button" id="error-retry-btn" class="btn-primary" data-i18n="retry">Intentar nuevamente</button>
-          <button type="button" id="error-accessible-btn" class="btn-secondary" data-i18n="openAccessibleFallback">Abrir galería accesible</button>
-          <button type="button" id="error-back-btn" class="subtle-link" data-i18n="backToStart">Volver al inicio</button>
-        </div>
-      </div>
+  <!-- Minimalist Camera Error Recovery -->
+  <section id="error-screen" class="error-screen is-hidden" role="alertdialog" aria-modal="true" aria-labelledby="error-title">
+    <div class="error-card">
+      <h2 id="error-title"></h2>
+      <p id="error-message"></p>
+      <button type="button" id="btn-error-retry" class="btn-start">Reintentar</button>
     </div>
   </section>
 

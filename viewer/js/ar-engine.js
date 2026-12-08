@@ -1,23 +1,33 @@
 /**
- * AR Engine: MindAR.js (v1.2.5) + Three.js (v0.160.0)
+ * Stabilized WebAR Engine — Mundo Mágico AR
  *
- * Supports dual playback modes cleanly:
- * 1. 'ar' (Realidad aumentada): True spatial 3D VideoTexture plane anchored over the marker,
- *    preserving natural video aspect ratio (never stretching 9:16 video on 3:4 markers).
- * 2. 'videoguide' (Videoguía): Triggers fullscreen conventional video player on detection,
- *    pausing spatial video planes & suppressing duplicate re-triggers until visitor resumes scanning.
+ * Key properties:
+ * - Single shared <video> element unlocked once inside the visitor's 'Comenzar' tap
+ *   for reliable unmuted autoplay on iOS Safari & Android Chrome (0 upfront .mp4 preloads).
+ * - Dual-layer visual stabilization: MindAR One Euro Filter (filterMinCF: 0.0001,
+ *   filterBeta: 0.001, missTolerance: 15) + Three.js decoupled pose damping (lerp/slerp
+ *   with micro-jitter deadzone).
+ * - Continuous playback despite momentary tracking loss (never pauses or flickers on brief loss).
+ * - Automatic return to scanner on video 'ended' or close (✕), with anti-retrigger cooldown.
  */
 
 import * as THREE from 'three';
 import { MindARThree } from 'mindar-image-three';
 import { resolveRootAsset, resolvePlaybackMode } from './catalog.js';
 
-const MAX_CACHED_VIDEOS = 2;
-const VIDEOGUIDE_COOLDOWN_MS = 1400;
+// 44-byte silent WAV (zero network requests) used to unlock unmuted media playback on user tap
+const SILENT_UNLOCK_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+const CLOSE_COOLDOWN_MS = 2800;
+const POS_DEADZONE = 0.003;
+const ROT_DEADZONE_RAD = 0.006;
+const SMOOTH_ALPHA = 0.16;
 
 export class AREngine {
-  constructor({ container, catalog, artworks, playbackModeOverride = null, callbacks = {} }) {
+  constructor({ container, sharedVideo, catalog, artworks, playbackModeOverride = null, callbacks = {} }) {
     this.container = container;
+    this.sharedVideo = sharedVideo;
     this.catalog = catalog;
     this.artworks = artworks;
     this.playbackModeOverride = playbackModeOverride;
@@ -29,19 +39,67 @@ export class AREngine {
     this.camera = null;
 
     this.isRunning = false;
-    this.userWantsSound = false;
-    this.activeArtworkId = null;
+    this.audioUnlocked = false;
+    this.audioCtx = null;
 
-    // Videoguide fullscreen modal lock & cooldown
-    this.videoguideOpen = false;
-    this.lastVideoguideCloseAt = 0;
-    this.lastVideoguideArtworkId = null;
+    // Stabilized Three.js scene group & reusable texture
+    this.stabilizedGroup = null;
+    this.videoTexture = null;
+    this.activeMesh = null;
+    this.activeGeometry = null;
+    this.activeMaterial = null;
 
-    this.entries = new Map();
+    // Reusable math temporaries (zero per-frame GC churn)
+    this._tmpPos = new THREE.Vector3();
+    this._tmpQuat = new THREE.Quaternion();
+    this._tmpScale = new THREE.Vector3();
+
+    // Active playback session & anti-retrigger cooldown
+    this.activeSession = null; // { artwork, anchor, mode, hasSnapped, currentlyTracked }
+    this.recentlyClosed = null; // { artworkId, closedAt, waitingForLoss }
+    this.anchors = new Map();
+
+    this._onVideoEnded = () => {
+      if (this.activeSession) {
+        this.closeActivePlayback(true);
+      }
+    };
+    this.sharedVideo.addEventListener('ended', this._onVideoEnded);
   }
 
-  setPlaybackModeOverride(mode) {
-    this.playbackModeOverride = mode === 'ar' || mode === 'videoguide' ? mode : null;
+  /**
+   * Unlocks Web Audio + the single shared <video> element inside the initial 'Comenzar' click gesture.
+   */
+  unlockMediaFromGesture() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.audioCtx = this.audioCtx || new AudioCtx();
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+      }
+    } catch {
+      // ignore AudioContext restriction
+    }
+
+    const v = this.sharedVideo;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.muted = false;
+    v.volume = 1;
+    v.src = SILENT_UNLOCK_URI;
+
+    const p = v.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        this.audioUnlocked = true;
+        v.pause();
+      }).catch(() => {
+        v.pause();
+      });
+    }
   }
 
   async start() {
@@ -53,7 +111,7 @@ export class AREngine {
       throw err;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      const err = new Error('MediaDevices API unavailable');
+      const err = new Error('MediaDevices unavailable');
       err.code = 'NO_CAMERA_API';
       throw err;
     }
@@ -66,11 +124,12 @@ export class AREngine {
     this.mindarThree = new MindARThree({
       container: this.container,
       imageTargetSrc: mindUrl,
-      maxTrack: tracking.maxTrack ?? 1,
-      filterMinCF: tracking.filterMinCF ?? 0.0005,
-      filterBeta: tracking.filterBeta ?? 500,
-      warmupTolerance: tracking.warmupTolerance ?? 4,
-      missTolerance: tracking.missTolerance ?? 8,
+      maxTrack: 1,
+      // Strong One Euro Filter stabilization (eliminates tremor & micro-jitter)
+      filterMinCF: tracking.filterMinCF ?? 0.0001,
+      filterBeta: tracking.filterBeta ?? 0.001,
+      warmupTolerance: tracking.warmupTolerance ?? 5,
+      missTolerance: tracking.missTolerance ?? 15,
       uiLoading: 'no',
       uiScanning: 'no',
       uiError: 'no',
@@ -84,74 +143,68 @@ export class AREngine {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
+    // Decoupled stabilized root group allows smooth damping + continuous playback on momentary loss
+    this.stabilizedGroup = new THREE.Group();
+    this.stabilizedGroup.visible = false;
+    scene.add(this.stabilizedGroup);
+
+    this.videoTexture = new THREE.VideoTexture(this.sharedVideo);
+    this.videoTexture.colorSpace = THREE.SRGBColorSpace;
+    this.videoTexture.minFilter = THREE.LinearFilter;
+    this.videoTexture.magFilter = THREE.LinearFilter;
+    this.videoTexture.generateMipmaps = false;
+
     for (const artwork of this.artworks) {
-      this._registerArtworkAnchor(artwork);
+      this._registerAnchor(artwork);
     }
 
     await this.mindarThree.start();
     this.isRunning = true;
 
     renderer.setAnimationLoop(() => {
-      if (this.videoguideOpen) return;
-      const activeEntry = this.activeArtworkId ? this.entries.get(this.activeArtworkId) : null;
-      if (activeEntry?.video && !activeEntry.video.paused) {
-        this.callbacks.onTimeUpdate?.(activeEntry.video.currentTime, activeEntry.artwork);
-      }
+      this._updateStabilizedPose();
       renderer.render(scene, camera);
     });
   }
 
-  _registerArtworkAnchor(artwork) {
+  _registerAnchor(artwork) {
     const anchor = this.mindarThree.addAnchor(artwork.targetIndex);
+    this.anchors.set(artwork.id, anchor);
+
+    anchor.onTargetFound = () => {
+      this._handleTargetFound(artwork, anchor);
+    };
+
+    anchor.onTargetLost = () => {
+      this._handleTargetLost(artwork);
+    };
+  }
+
+  _buildMeshForArtwork(artwork) {
+    this._disposeActiveMesh();
+
     const targetAspect = Number(artwork.aspectRatio) > 0 ? Number(artwork.aspectRatio) : 1;
     const videoAspect = Number(artwork.videoAspectRatio) > 0 ? Number(artwork.videoAspectRatio) : targetAspect;
 
-    // Fit plane cleanly to target height/width while preserving true video aspect ratio (zero distortion!)
     const targetHeight = 1 / targetAspect;
     let planeWidth = 1;
     let planeHeight = 1 / videoAspect;
     if (planeHeight > targetHeight * 1.12) {
-      // Tall 9:16 video on 3:4 marker: match marker height so it frames elegantly over the artwork
       planeHeight = targetHeight;
       planeWidth = planeHeight * videoAspect;
     }
 
-    const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
+    this.activeGeometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
     const opacity = artwork.transform?.opacity ?? 1;
-    const material = new THREE.MeshBasicMaterial({
-      color: 0x0c130f,
+    this.activeMaterial = new THREE.MeshBasicMaterial({
+      map: this.videoTexture,
       transparent: opacity < 1,
       opacity,
       side: THREE.DoubleSide,
     });
 
-    const mesh = new THREE.Mesh(geometry, material);
-    this._applyTransform(mesh, artwork.transform);
-    mesh.visible = false;
-    anchor.group.add(mesh);
-
-    const entry = {
-      artwork,
-      anchor,
-      mesh,
-      geometry,
-      material,
-      video: null,
-      texture: null,
-      lastUsedAt: 0,
-    };
-    this.entries.set(artwork.id, entry);
-
-    anchor.onTargetFound = () => {
-      this._handleTargetFound(entry);
-    };
-
-    anchor.onTargetLost = () => {
-      this._handleTargetLost(entry);
-    };
-  }
-
-  _applyTransform(mesh, transform = {}) {
+    const mesh = new THREE.Mesh(this.activeGeometry, this.activeMaterial);
+    const transform = artwork.transform || {};
     const pos = transform.position || { x: 0, y: 0, z: 0.005 };
     const rot = transform.rotation || { x: 0, y: 0, z: 0 };
     const scl = transform.scale || { x: 1, y: 1, z: 1 };
@@ -163,268 +216,196 @@ export class AREngine {
       THREE.MathUtils.degToRad(Number(rot.z) || 0)
     );
     mesh.scale.set(Number(scl.x) || 1, Number(scl.y) || 1, Number(scl.z) || 1);
+
+    this.activeMesh = mesh;
+    this.stabilizedGroup.add(mesh);
   }
 
-  _ensureVideoAttached(entry) {
-    entry.lastUsedAt = Date.now();
-    if (entry.video && entry.texture) {
-      return entry;
+  _disposeActiveMesh() {
+    if (this.activeMesh) {
+      this.stabilizedGroup?.remove(this.activeMesh);
+      this.activeMesh = null;
     }
-
-    this._evictInactiveVideos(entry.artwork.id);
-
-    const { artwork } = entry;
-    const video = document.createElement('video');
-    video.playsInline = true;
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
-    video.crossOrigin = 'anonymous';
-    video.loop = artwork.playback?.loop === true;
-    video.preload = 'auto';
-    video.muted = this.userWantsSound ? false : (artwork.playback?.startMuted !== false);
-    video.src = resolveRootAsset(artwork.video);
-
-    video.addEventListener('error', () => {
-      this.callbacks.onVideoError?.(artwork);
-    });
-
-    const texture = new THREE.VideoTexture(video);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.generateMipmaps = false;
-
-    entry.video = video;
-    entry.texture = texture;
-    entry.material.color.setHex(0xffffff);
-    entry.material.map = texture;
-    entry.material.needsUpdate = true;
-
-    return entry;
+    if (this.activeGeometry) {
+      this.activeGeometry.dispose();
+      this.activeGeometry = null;
+    }
+    if (this.activeMaterial) {
+      this.activeMaterial.dispose();
+      this.activeMaterial = null;
+    }
   }
 
-  _evictInactiveVideos(keepArtworkId) {
-    const loaded = [];
-    for (const [id, entry] of this.entries.entries()) {
-      if (id !== keepArtworkId && id !== this.activeArtworkId && entry.video) {
-        loaded.push(entry);
+  _updateStabilizedPose() {
+    const session = this.activeSession;
+    if (!session || session.mode !== 'ar' || !this.stabilizedGroup) return;
+
+    if (session.currentlyTracked && session.anchor.group.visible) {
+      session.anchor.group.updateMatrixWorld(true);
+      session.anchor.group.matrixWorld.decompose(this._tmpPos, this._tmpQuat, this._tmpScale);
+
+      if (!session.hasSnapped) {
+        this.stabilizedGroup.position.copy(this._tmpPos);
+        this.stabilizedGroup.quaternion.copy(this._tmpQuat);
+        this.stabilizedGroup.scale.copy(this._tmpScale);
+        session.hasSnapped = true;
+      } else {
+        const posDist = this.stabilizedGroup.position.distanceTo(this._tmpPos);
+        const rotAngle = this.stabilizedGroup.quaternion.angleTo(this._tmpQuat);
+
+        // Micro-jitter deadzone: keep image rock-solid when holding phone still
+        if (posDist > POS_DEADZONE) {
+          this.stabilizedGroup.position.lerp(this._tmpPos, SMOOTH_ALPHA);
+        }
+        if (rotAngle > ROT_DEADZONE_RAD) {
+          this.stabilizedGroup.quaternion.slerp(this._tmpQuat, SMOOTH_ALPHA);
+        }
+        this.stabilizedGroup.scale.lerp(this._tmpScale, SMOOTH_ALPHA);
       }
-    }
-    if (loaded.length < MAX_CACHED_VIDEOS) return;
 
-    loaded.sort((a, b) => a.lastUsedAt - b.lastUsedAt);
-    while (loaded.length >= MAX_CACHED_VIDEOS) {
-      const oldest = loaded.shift();
-      this._releaseEntryMedia(oldest);
+      this.stabilizedGroup.visible = true;
     }
+    // When tracking is momentarily lost: keep stabilizedGroup visible at its last
+    // smoothed pose and NEVER pause playback!
   }
 
-  _releaseEntryMedia(entry) {
-    if (entry.video) {
-      try {
-        entry.video.pause();
-        entry.video.removeAttribute('src');
-        entry.video.load();
-      } catch {
-        // ignore
+  async _handleTargetFound(artwork, anchor) {
+    // If already playing this exact artwork, simply resume pose tracking seamlessly
+    if (this.activeSession) {
+      if (this.activeSession.artwork.id === artwork.id) {
+        this.activeSession.currentlyTracked = true;
       }
-      entry.video = null;
+      return;
     }
-    if (entry.texture) {
-      entry.texture.dispose();
-      entry.texture = null;
-    }
-    if (entry.material) {
-      entry.material.map = null;
-      entry.material.color.setHex(0x0c130f);
-      entry.material.needsUpdate = true;
-    }
-  }
 
-  async _handleTargetFound(entry) {
-    if (this.videoguideOpen) return;
-
-    const { artwork } = entry;
-    const mode = resolvePlaybackMode(artwork, this.catalog, this.playbackModeOverride);
-
-    if (mode === 'videoguide') {
-      const now = Date.now();
-      if (
-        this.lastVideoguideArtworkId === artwork.id &&
-        now - this.lastVideoguideCloseAt < VIDEOGUIDE_COOLDOWN_MS
-      ) {
+    // Prevent immediate re-trigger of the artwork that was just closed or just ended
+    if (this.recentlyClosed && this.recentlyClosed.artworkId === artwork.id) {
+      const elapsed = Date.now() - this.recentlyClosed.closedAt;
+      if (this.recentlyClosed.waitingForLoss || elapsed < CLOSE_COOLDOWN_MS) {
         return;
       }
-      // Pause any active AR plane video before opening fullscreen videoguide
-      if (this.activeArtworkId) {
-        const prev = this.entries.get(this.activeArtworkId);
-        if (prev?.video && !prev.video.paused) prev.video.pause();
-        if (prev?.mesh) prev.mesh.visible = false;
-        this.activeArtworkId = null;
-      }
-      entry.mesh.visible = false;
-      this.videoguideOpen = true;
-      this.lastVideoguideArtworkId = artwork.id;
-      this.callbacks.onVideoguideTrigger?.(artwork);
-      return;
+      this.recentlyClosed = null;
     }
 
-    // Spatial AR Mode
-    if (this.activeArtworkId && this.activeArtworkId !== artwork.id) {
-      const prev = this.entries.get(this.activeArtworkId);
-      if (prev?.video && !prev.video.paused) {
-        prev.video.pause();
-      }
-      if (prev?.mesh) prev.mesh.visible = false;
+    const mode = resolvePlaybackMode(artwork, this.catalog, this.playbackModeOverride);
+
+    this.activeSession = {
+      artwork,
+      anchor,
+      mode,
+      hasSnapped: false,
+      currentlyTracked: true,
+    };
+
+    if (mode === 'ar') {
+      this._buildMeshForArtwork(artwork);
+      this.stabilizedGroup.visible = false; // becomes visible on first pose snap frame
+    } else {
+      this.stabilizedGroup.visible = false;
     }
 
-    this.activeArtworkId = artwork.id;
-    entry.mesh.visible = true;
-    this._ensureVideoAttached(entry);
+    // Load video lazily ONLY at recognition time (never upfront!)
+    const v = this.sharedVideo;
+    v.pause();
+    v.loop = false; // Always auto-return to scanner when finished
+    v.muted = false;
+    v.volume = 1;
+    v.src = resolveRootAsset(artwork.video);
+    v.currentTime = 0;
 
-    entry.video.muted = !this.userWantsSound;
+    this.callbacks.onPlaybackStart?.(artwork, mode);
 
-    this.callbacks.onTargetFound?.(artwork, {
-      muted: entry.video.muted,
-      autoplay: artwork.playback?.autoplay !== false,
-      mode: 'ar',
-    });
-
-    if (artwork.playback?.autoplay === false) {
-      this.callbacks.onPlaybackBlocked?.(artwork);
-      return;
-    }
-
-    await this._safePlay(entry);
+    await this._playWithSoundFallback();
   }
 
-  _handleTargetLost(entry) {
-    const { artwork } = entry;
-    if (this.lastVideoguideArtworkId === artwork.id && !this.videoguideOpen) {
-      this.lastVideoguideArtworkId = null;
+  _handleTargetLost(artwork) {
+    // Clear waitingForLoss gate once the visitor looks away from the closed image
+    if (this.recentlyClosed && this.recentlyClosed.artworkId === artwork.id) {
+      this.recentlyClosed.waitingForLoss = false;
     }
 
-    entry.mesh.visible = false;
-    const behavior = artwork.playback?.onTargetLost || 'pause';
-
-    if (entry.video) {
-      if (behavior === 'reset') {
-        entry.video.pause();
-        try {
-          entry.video.currentTime = 0;
-        } catch {
-          // ignore
-        }
-      } else if (behavior !== 'keep') {
-        entry.video.pause();
-      }
-    }
-
-    if (this.activeArtworkId === artwork.id) {
-      this.activeArtworkId = null;
-      this.callbacks.onTargetLost?.(artwork);
+    // Momentary tracking loss: mark untracked for pose updates, but DO NOT stop or pause playback!
+    if (this.activeSession && this.activeSession.artwork.id === artwork.id) {
+      this.activeSession.currentlyTracked = false;
     }
   }
 
-  resumeFromVideoguide() {
-    this.videoguideOpen = false;
-    this.lastVideoguideCloseAt = Date.now();
-    setTimeout(() => {
-      if (!this.videoguideOpen) {
-        this.lastVideoguideArtworkId = null;
+  async _playWithSoundFallback() {
+    const v = this.sharedVideo;
+    try {
+      v.muted = false;
+      await v.play();
+      this.callbacks.onPlaying?.({ muted: false });
+    } catch {
+      // Browser blocked unmuted autoplay -> play muted immediately & reveal ONLY 'Activar sonido'
+      try {
+        v.muted = true;
+        await v.play();
+        this.callbacks.onSoundRequired?.();
+      } catch {
+        // Strict Low Power Mode blocked even muted play -> reveal ONLY 'Tocar para reproducir'
+        this.callbacks.onPlayTapRequired?.();
       }
-    }, VIDEOGUIDE_COOLDOWN_MS + 300);
+    }
   }
 
-  async _safePlay(entry) {
-    const { video, artwork } = entry;
-    if (!video) return;
+  async enableSoundFromTap() {
+    const v = this.sharedVideo;
+    v.muted = false;
+    v.volume = 1;
+    if (this.audioCtx?.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+    try {
+      await v.play();
+      this.callbacks.onPlaying?.({ muted: false });
+    } catch {
+      // keep fallback visible if still blocked
+    }
+  }
+
+  async playFromTap() {
+    await this.enableSoundFromTap();
+  }
+
+  /**
+   * Immediately stops video + audio and returns cleanly to the camera scanner.
+   */
+  closeActivePlayback(endedNaturally = false) {
+    const session = this.activeSession;
+    const v = this.sharedVideo;
 
     try {
-      await video.play();
-      this.callbacks.onPlaybackStateChange?.({
-        playing: true,
-        muted: video.muted,
-        artwork,
-      });
-    } catch (err) {
-      if (!video.muted) {
-        video.muted = true;
-        this.userWantsSound = false;
-        try {
-          await video.play();
-          this.callbacks.onAutoplayMuted?.(artwork);
-          this.callbacks.onPlaybackStateChange?.({
-            playing: true,
-            muted: true,
-            artwork,
-          });
-          return;
-        } catch {
-          // Low Power Mode blocked muted autoplay
-        }
-      }
-      this.callbacks.onPlaybackBlocked?.(artwork, err);
+      v.pause();
+      v.muted = true;
+      v.removeAttribute('src');
+      v.load();
+    } catch {
+      // ignore cleanup errors
     }
-  }
 
-  getActiveArtwork() {
-    return this.activeArtworkId ? this.entries.get(this.activeArtworkId)?.artwork || null : null;
-  }
-
-  async playActive() {
-    const entry = this.activeArtworkId ? this.entries.get(this.activeArtworkId) : null;
-    if (!entry?.video) return;
-    await this._safePlay(entry);
-  }
-
-  togglePlayPause() {
-    const entry = this.activeArtworkId ? this.entries.get(this.activeArtworkId) : null;
-    if (!entry?.video) return false;
-
-    if (entry.video.paused) {
-      this._safePlay(entry);
-      return true;
+    if (this.stabilizedGroup) {
+      this.stabilizedGroup.visible = false;
     }
-    entry.video.pause();
-    this.callbacks.onPlaybackStateChange?.({
-      playing: false,
-      muted: entry.video.muted,
-      artwork: entry.artwork,
-    });
-    return false;
-  }
+    this._disposeActiveMesh();
 
-  async toggleMute() {
-    this.userWantsSound = !this.userWantsSound;
-    const entry = this.activeArtworkId ? this.entries.get(this.activeArtworkId) : null;
-
-    if (entry?.video) {
-      entry.video.muted = !this.userWantsSound;
-      if (entry.video.paused) {
-        await this._safePlay(entry);
-      } else {
-        this.callbacks.onPlaybackStateChange?.({
-          playing: !entry.video.paused,
-          muted: entry.video.muted,
-          artwork: entry.artwork,
-        });
-      }
+    if (session) {
+      this.recentlyClosed = {
+        artworkId: session.artwork.id,
+        closedAt: Date.now(),
+        waitingForLoss: Boolean(session.currentlyTracked),
+      };
     }
-    return !this.userWantsSound;
-  }
 
-  pauseActiveForBackground() {
-    const entry = this.activeArtworkId ? this.entries.get(this.activeArtworkId) : null;
-    if (entry?.video && !entry.video.paused) {
-      entry.video.pause();
-    }
+    this.activeSession = null;
+    this.callbacks.onPlaybackStop?.({ endedNaturally });
   }
 
   stop() {
+    this.closeActivePlayback(false);
     this.isRunning = false;
-    this.videoguideOpen = false;
-    this.activeArtworkId = null;
+
+    this.sharedVideo.removeEventListener('ended', this._onVideoEnded);
 
     if (this.renderer) {
       try {
@@ -451,13 +432,11 @@ export class AREngine {
       camVideo.srcObject = null;
     });
 
-    for (const entry of this.entries.values()) {
-      this._releaseEntryMedia(entry);
-      entry.geometry?.dispose();
-      entry.material?.dispose();
+    this._disposeActiveMesh();
+    if (this.videoTexture) {
+      this.videoTexture.dispose();
+      this.videoTexture = null;
     }
-    this.entries.clear();
-
     if (this.renderer) {
       try {
         this.renderer.dispose();
@@ -467,6 +446,8 @@ export class AREngine {
       this.renderer = null;
     }
 
+    this.anchors.clear();
+    this.stabilizedGroup = null;
     this.scene = null;
     this.camera = null;
     this.container.innerHTML = '';
