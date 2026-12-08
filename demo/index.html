@@ -3,19 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#09090b" />
-  <title>Demo de Imágenes Objetivo · Mundo Mágico AR</title>
+  <meta name="theme-color" content="#0b110e" />
+  <link rel="icon" type="image/png" sizes="48x48" href="../assets/brand/favicon-lcd-48.png" />
+  <title>Galería Imprimible de Marcadores y QR · Mundo Mágico AR</title>
   <script src="../vendor/qrcode-generator/qrcode.js"></script>
   <style>
     :root {
-      --bg: #09090b;
-      --surface: #121318;
-      --border: rgba(255, 255, 255, 0.11);
-      --border-accent: rgba(214, 184, 124, 0.42);
-      --accent: #d6b87c;
-      --accent-strong: #ebd19a;
-      --text: #f4f2ec;
-      --muted: #aba79d;
+      --bg: #0b110e;
+      --surface: #121c16;
+      --border: rgba(245, 242, 235, 0.12);
+      --border-gold: rgba(212, 175, 55, 0.44);
+      --gold: #d4af37;
+      --gold-strong: #ebd17f;
+      --text: #f5f2eb;
+      --muted: #bcb8ad;
       --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
     }
@@ -26,17 +27,14 @@
       margin: 0;
       min-height: 100vh;
       background:
-        radial-gradient(ellipse 80% 45% at 50% 0%, rgba(214, 184, 124, 0.1), transparent 65%),
+        radial-gradient(ellipse 80% 45% at 50% 0%, rgba(212, 175, 55, 0.11), transparent 65%),
         var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      padding: 28px 20px 56px;
+      padding: 24px 20px 60px;
     }
 
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-    }
+    .container { max-width: 1140px; margin: 0 auto; }
 
     .topbar {
       display: flex;
@@ -44,47 +42,55 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 28px;
+      margin-bottom: 22px;
       padding-bottom: 16px;
       border-bottom: 1px solid var(--border);
     }
 
     .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
       text-decoration: none;
       color: var(--text);
       font-family: var(--serif);
-      font-size: 1.2rem;
+      font-size: 1.15rem;
     }
-    .brand-link em { color: var(--accent); font-style: italic; }
+    .brand-link img { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-gold); }
+    .brand-link em { color: var(--gold); font-style: italic; }
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .nav-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04); color: var(--text); text-decoration: none;
+      font-family: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--border-gold); }
+    .btn-primary { background: linear-gradient(135deg, var(--gold-strong), var(--gold)); border-color: transparent; color: #101612; }
+
+    /* Collection Tabs */
+    .collection-tabs {
+      display: flex;
+      flex-wrap: wrap;
       gap: 8px;
-      padding: 9px 15px;
-      border-radius: 10px;
+      margin-bottom: 22px;
+    }
+    .col-tab {
+      padding: 9px 16px;
+      border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.04);
-      color: var(--text);
-      text-decoration: none;
-      font-family: inherit;
+      background: var(--surface);
+      color: var(--muted);
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
     }
-    .btn:hover { border-color: var(--border-accent); }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent-strong), var(--accent));
-      border-color: transparent;
-      color: #13110d;
+    .col-tab.is-active {
+      border-color: var(--border-gold);
+      background: rgba(212, 175, 55, 0.16);
+      color: var(--gold-strong);
     }
 
     /* Hero + QR Card */
@@ -97,86 +103,45 @@
       border-radius: 20px;
       background: var(--surface);
       border: 1px solid var(--border);
-      margin-bottom: 28px;
+      margin-bottom: 26px;
     }
 
     .eyebrow {
-      font-size: 0.72rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--accent);
-      font-weight: 600;
+      font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--gold); font-weight: 700;
     }
 
     h1 {
       margin: 8px 0 10px;
       font-family: var(--serif);
-      font-size: clamp(1.6rem, 3.6vw, 2.25rem);
+      font-size: clamp(1.55rem, 3.5vw, 2.2rem);
       font-weight: 500;
     }
 
-    .lead {
-      margin: 0 0 14px;
-      color: var(--muted);
-      line-height: 1.6;
-      max-width: 600px;
-      font-size: 0.94rem;
-    }
+    .lead { margin: 0 0 14px; color: var(--muted); line-height: 1.6; max-width: 620px; font-size: 0.92rem; }
 
-    .steps-inline {
+    .qr-mode-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      font-size: 0.82rem;
-      color: var(--text);
-    }
-    .step-chip {
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(214, 184, 124, 0.1);
-      border: 1px solid rgba(214, 184, 124, 0.28);
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
     }
 
     .qr-card {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      padding: 16px;
-      border-radius: 16px;
-      background: #fff;
-      color: #111;
-      width: 210px;
-      text-align: center;
-      flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      padding: 16px; border-radius: 16px; background: #fff; color: #111;
+      width: 220px; text-align: center; flex-shrink: 0;
     }
-
-    #viewer-qr {
-      width: 164px;
-      height: 164px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+    #viewer-qr { width: 168px; height: 168px; display: flex; align-items: center; justify-content: center; }
     #viewer-qr svg { width: 100%; height: 100%; }
-
-    .qr-caption {
-      font-size: 0.78rem;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-    .qr-url {
-      font-size: 0.68rem;
-      color: #555;
-      word-break: break-all;
-    }
+    .qr-caption { font-size: 0.78rem; font-weight: 700; line-height: 1.3; }
+    .qr-url { font-size: 0.66rem; color: #555; word-break: break-all; }
 
     /* Artwork Cards */
-    .targets-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 28px;
-    }
+    .targets-grid { display: grid; grid-template-columns: 1fr; gap: 26px; }
 
     .artwork-card {
       background: var(--surface);
@@ -186,108 +151,57 @@
     }
 
     .artwork-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding: 18px 22px;
-      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
     }
-
-    .artwork-header h2 {
-      margin: 4px 0 0;
-      font-family: var(--serif);
-      font-size: 1.3rem;
-      font-weight: 500;
-    }
-
-    .artwork-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .artwork-header h2 { margin: 4px 0 0; font-family: var(--serif); font-size: 1.25rem; font-weight: 500; }
+    .artwork-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
     .artwork-stage {
-      background: #060608;
-      padding: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: #070b08; padding: 24px;
+      display: flex; align-items: center; justify-content: center;
     }
-
     .artwork-stage img {
-      max-width: 100%;
-      max-height: 76vh;
-      width: auto;
-      height: auto;
-      display: block;
+      max-width: 100%; max-height: 76vh; width: auto; height: auto; display: block;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
       border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
-    /* Fullscreen Lightbox for Clean Phone Scanning on Monitor */
+    /* Fullscreen Lightbox */
     .lightbox {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: #050507;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+      position: fixed; inset: 0; z-index: 50; background: #050806;
+      display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
     }
     .lightbox.is-open { display: flex; }
-    .lightbox img {
-      max-width: 92vw;
-      max-height: 86vh;
-      object-fit: contain;
-    }
-    .lightbox-bar {
-      position: fixed;
-      top: 14px;
-      right: 16px;
-      display: flex;
-      gap: 8px;
-    }
+    .lightbox img { max-width: 92vw; max-height: 86vh; object-fit: contain; }
+    .lightbox-bar { position: fixed; top: 14px; right: 16px; display: flex; gap: 8px; }
 
     @media (max-width: 760px) {
       .hero { grid-template-columns: 1fr; }
       .qr-card { margin: 0 auto; }
     }
 
-    /* Print Stylesheet: one high-resolution artwork per page for physical testing */
+    /* Print Stylesheet: one high-resolution marker per sheet */
     @media print {
       body { background: #fff; color: #000; padding: 0; }
       .no-print { display: none !important; }
       .hero {
-        border: 1px solid #ccc;
-        background: #fff;
-        color: #000;
-        page-break-after: always;
+        border: 1px solid #ccc; background: #fff; color: #000;
+        page-break-after: always; break-after: page;
       }
       .lead, .eyebrow { color: #333; }
       .artwork-card {
-        border: 0;
-        background: #fff;
-        page-break-after: always;
-        break-after: page;
+        border: 0; background: #fff;
+        page-break-after: always; break-after: page;
       }
-      .artwork-card:last-child { page-break-after: auto; }
-      .artwork-header { border-bottom: 1px solid #ddd; color: #000; padding: 8px 0 12px; }
-      .artwork-stage { background: #fff; padding: 12px 0; }
-      .artwork-stage img {
-        max-height: 22cm;
-        max-width: 100%;
-        box-shadow: none;
-        border: 1px solid #ddd;
-      }
+      .artwork-card:last-child { page-break-after: auto; break-after: auto; }
+      .artwork-header { border-bottom: 1px solid #ddd; color: #000; padding: 6px 0 10px; }
+      .artwork-stage { background: #fff; padding: 10px 0; }
+      .artwork-stage img { max-height: 22.5cm; max-width: 100%; box-shadow: none; border: 1px solid #ddd; }
       body.print-single .hero,
       body.print-single .artwork-card { display: none !important; }
       body.print-single .artwork-card.is-print-target {
-        display: block !important;
-        page-break-after: auto;
+        display: block !important; page-break-after: auto; break-after: auto;
       }
     }
   </style>
@@ -295,31 +209,36 @@
 <body>
   <div class="container">
     <header class="topbar no-print">
-      <a class="brand-link" href="../">Mundo Mágico <em>AR</em> · Demo de Prueba</a>
+      <a class="brand-link" href="../">
+        <img src="../assets/brand/favicon-lcd-48.png" alt="La Casa del Duende" />
+        <span>Mundo Mágico <em>AR</em> · Marcadores Imprimibles</span>
+      </a>
       <nav class="nav-actions">
-        <a class="btn btn-primary" href="../viewer/">Abrir AR Viewer</a>
+        <a id="open-viewer-btn" class="btn btn-primary" href="../viewer/">Abrir Visor</a>
         <a class="btn" href="../studio/">AR Studio</a>
-        <button type="button" id="btn-print-all" class="btn">Imprimir las 3 obras</button>
+        <button type="button" id="btn-print-all" class="btn">Imprimir toda la colección</button>
       </nav>
     </header>
 
+    <div id="collection-tabs" class="collection-tabs no-print" role="tablist" aria-label="Seleccionar colección"></div>
+
     <section class="hero">
       <div>
-        <span class="eyebrow">Museo de Arte La Aldea Mágica · Estación de prueba móvil</span>
-        <h1>Imágenes objetivo en alta resolución</h1>
-        <p class="lead">
-          Escanea el código QR con tu teléfono Android o iPhone para abrir el visor público de realidad aumentada, y luego apunta la cámara hacia cualquiera de las tres obras en esta pantalla o imprímelas en papel.
+        <span class="eyebrow">Museo de Arte La Aldea Mágica · Estación de prueba e impresión</span>
+        <h1 id="collection-title">La Aldea Mágica — Videoguía</h1>
+        <p class="lead" id="collection-desc">
+          Escanea el código QR con tu iPhone o Android para abrir el visor de esta colección, y apunta hacia cualquiera de las imágenes originales en pantalla completa o impresas en papel.
         </p>
-        <div class="steps-inline no-print">
-          <span class="step-chip">1. Escanea el QR con tu teléfono</span>
-          <span class="step-chip">2. Presiona «Comenzar experiencia»</span>
-          <span class="step-chip">3. Apunta hacia las obras 01, 02 y 03</span>
+        <div class="qr-mode-row no-print">
+          <span>El QR abre en modo:</span>
+          <button type="button" class="btn" data-qr-mode="ar" style="padding:5px 11px;font-size:0.78rem;">Realidad Aumentada</button>
+          <button type="button" class="btn" data-qr-mode="videoguide" style="padding:5px 11px;font-size:0.78rem;">Videoguía</button>
         </div>
       </div>
 
       <div class="qr-card">
-        <div id="viewer-qr" aria-label="Código QR del AR Viewer"></div>
-        <div class="qr-caption">Abrir AR Viewer</div>
+        <div id="viewer-qr" aria-label="Código QR de la colección"></div>
+        <div id="qr-caption" class="qr-caption">Abrir colección</div>
         <div id="viewer-qr-url" class="qr-url"></div>
         <button type="button" id="btn-download-qr" class="btn no-print" style="color:#111;border-color:#ccc;width:100%;">
           Descargar QR (PNG)
@@ -330,40 +249,60 @@
     <main id="targets-grid" class="targets-grid"></main>
   </div>
 
-  <!-- Fullscreen Monitor Scan Lightbox -->
   <div id="lightbox" class="lightbox no-print" role="dialog" aria-modal="true">
     <div class="lightbox-bar">
       <button type="button" id="lightbox-close" class="btn btn-primary">Cerrar pantalla completa (ESC)</button>
     </div>
-    <img id="lightbox-img" alt="Obra en pantalla completa" />
+    <img id="lightbox-img" alt="Marcador en pantalla completa" />
   </div>
 
   <script type="module">
-    const viewerUrl = new URL('../viewer/', window.location.href).href;
-    document.getElementById('viewer-qr-url').textContent = viewerUrl;
+    let registry = null;
+    let activeCollectionId = null;
+    let activeCollectionName = 'Mundo Mágico AR';
+    let qrPlaybackMode = 'ar';
 
-    function renderQr() {
+    function getCurrentViewerUrl() {
+      const url = new URL('../viewer/', window.location.href);
+      if (activeCollectionId) url.searchParams.set('collection', activeCollectionId);
+      url.searchParams.set('playback', qrPlaybackMode);
+      return url.href;
+    }
+
+    function updateQr() {
+      const targetUrl = getCurrentViewerUrl();
+      document.getElementById('viewer-qr-url').textContent = targetUrl;
+      document.getElementById('open-viewer-btn').href = targetUrl;
+      document.getElementById('qr-caption').textContent =
+        `${activeCollectionName} (${qrPlaybackMode === 'ar' ? 'AR' : 'Videoguía'})`;
+
+      document.querySelectorAll('[data-qr-mode]').forEach((btn) => {
+        const active = btn.dataset.qrMode === qrPlaybackMode;
+        btn.classList.toggle('btn-primary', active);
+      });
+
       const qr = window.qrcode(0, 'M');
-      qr.addData(viewerUrl);
+      qr.addData(targetUrl);
       qr.make();
       document.getElementById('viewer-qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true });
     }
 
     function downloadQrPng() {
+      const targetUrl = getCurrentViewerUrl();
       const qr = window.qrcode(0, 'M');
-      qr.addData(viewerUrl);
+      qr.addData(targetUrl);
       qr.make();
       const count = qr.getModuleCount();
       const size = 640;
       const pad = 56;
       const canvas = document.createElement('canvas');
       canvas.width = size;
-      canvas.height = size + 90;
+      canvas.height = size + 96;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const cell = (size - pad * 2) / count;
-      ctx.fillStyle = '#111114';
+      ctx.fillStyle = '#101612';
       for (let r = 0; r < count; r++) {
         for (let c = 0; c < count; c++) {
           if (qr.isDark(r, c)) {
@@ -371,16 +310,20 @@
           }
         }
       }
-      ctx.font = '600 24px Georgia, serif';
+      ctx.font = '600 22px Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Mundo Mágico AR · Visor Público', size / 2, size + 24);
+      ctx.fillText(activeCollectionName.slice(0, 42), size / 2, size + 24);
       ctx.fillStyle = '#555';
       ctx.font = '500 15px sans-serif';
-      ctx.fillText('Escanea para abrir la experiencia en tu navegador', size / 2, size + 56);
+      ctx.fillText(
+        `Mundo Mágico AR · Modo ${qrPlaybackMode === 'ar' ? 'Realidad Aumentada' : 'Videoguía'}`,
+        size / 2,
+        size + 58
+      );
 
       const a = document.createElement('a');
       a.href = canvas.toDataURL('image/png');
-      a.download = 'mundo-magico-ar-viewer-qr.png';
+      a.download = `qr-${activeCollectionId}-${qrPlaybackMode}.png`;
       a.click();
     }
 
@@ -391,9 +334,7 @@
       lightboxImg.alt = alt;
       lightbox.classList.add('is-open');
     }
-    function closeLightbox() {
-      lightbox.classList.remove('is-open');
-    }
+    function closeLightbox() { lightbox.classList.remove('is-open'); }
 
     document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
     lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
@@ -403,12 +344,50 @@
       document.body.classList.remove('print-single');
       window.print();
     });
+    document.querySelectorAll('[data-qr-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        qrPlaybackMode = btn.dataset.qrMode;
+        updateQr();
+      });
+    });
 
-    async function loadTargets() {
-      renderQr();
-      const res = await fetch(new URL('../data/catalog.json', window.location.href).href, { cache: 'no-cache' });
+    function renderTabs() {
+      const container = document.getElementById('collection-tabs');
+      container.innerHTML = '';
+      registry.collections.forEach((col) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.role = 'tab';
+        btn.className = 'col-tab' + (col.id === activeCollectionId ? ' is-active' : '');
+        btn.textContent = `${col.name.es} (${col.artworkCount})`;
+        btn.addEventListener('click', () => loadCollection(col.id));
+        container.appendChild(btn);
+      });
+    }
+
+    async function loadCollection(collectionId) {
+      const colEntry =
+        registry.collections.find((c) => c.id === collectionId) ||
+        registry.collections.find((c) => c.id === registry.defaultCollection) ||
+        registry.collections[0];
+
+      activeCollectionId = colEntry.id;
+      activeCollectionName = colEntry.name.es;
+      qrPlaybackMode = colEntry.defaultPlaybackMode || 'ar';
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('collection', activeCollectionId);
+      window.history.replaceState({}, '', url);
+
+      renderTabs();
+      document.getElementById('collection-title').textContent = `${colEntry.name.es} (${colEntry.artworkCount} marcadores)`;
+      document.getElementById('collection-desc').textContent = colEntry.subtitle.es;
+      updateQr();
+
+      const res = await fetch(new URL(`../${colEntry.catalogPath}`, window.location.href).href, { cache: 'no-cache' });
       const catalog = await res.json();
       const grid = document.getElementById('targets-grid');
+      grid.innerHTML = '';
 
       catalog.artworks.forEach((art, idx) => {
         const imgUrl = new URL(`../${art.targetImage}`, window.location.href).href;
@@ -418,17 +397,17 @@
         card.innerHTML = `
           <div class="artwork-header">
             <div>
-              <span class="eyebrow">Obra ${String(idx + 1).padStart(2, '0')} · Índice .mind: ${art.targetIndex} · Formato ${art.aspectRatioLabel}</span>
-              <h2>${art.title.es} <span style="color:#8b877d;font-size:0.85em;">/ ${art.title.en}</span></h2>
+              <span class="eyebrow">Marcador ${String(idx + 1).padStart(2, '0')} · Índice .mind: ${art.targetIndex} · Proporción ${art.aspectRatioLabel}</span>
+              <h2>${art.title.es}</h2>
             </div>
             <div class="artwork-actions no-print">
               <button type="button" class="btn btn-fullscreen">Pantalla completa</button>
-              <a class="btn" href="${imgUrl}" download="${art.id}.jpg">Descargar JPG</a>
-              <button type="button" class="btn btn-print-one">Imprimir esta obra</button>
+              <a class="btn" href="${imgUrl}" download="${activeCollectionId}-${String(art.targetIndex).padStart(2, '0')}.jpg">Descargar JPG</a>
+              <button type="button" class="btn btn-print-one">Imprimir esta lámina</button>
             </div>
           </div>
           <div class="artwork-stage">
-            <img src="${imgUrl}" alt="${art.title.es}" />
+            <img src="${imgUrl}" alt="${art.title.es}" loading="lazy" />
           </div>
         `;
 
@@ -448,7 +427,14 @@
       });
     }
 
-    loadTargets();
+    async function init() {
+      const res = await fetch(new URL('../data/collections.json', window.location.href).href, { cache: 'no-cache' });
+      registry = await res.json();
+      const requested = new URLSearchParams(window.location.search).get('collection');
+      await loadCollection(requested || registry.defaultCollection);
+    }
+
+    init();
   </script>
 </body>
 </html>

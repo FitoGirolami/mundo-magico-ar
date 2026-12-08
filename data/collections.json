@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "2.0.0",
+  "defaultCollection": "la-aldea-magica-videoguia",
+  "collections": [
+    {
+      "id": "la-aldea-magica-videoguia",
+      "name": {
+        "es": "La Aldea Mágica — Videoguía",
+        "en": "La Aldea Mágica — Video Guide"
+      },
+      "subtitle": {
+        "es": "Recorrido oficial de 11 estaciones · Museo de Arte La Aldea Mágica y La Casa del Duende",
+        "en": "Official 11-station tour · La Aldea Mágica Art Museum & La Casa del Duende"
+      },
+      "catalogPath": "data/collections/la-aldea-magica-videoguia/catalog.json",
+      "coverImage": "assets/collections/la-aldea-magica-videoguia/images/00-audioguia-01.jpg",
+      "defaultPlaybackMode": "ar",
+      "artworkCount": 11,
+      "status": "published",
+      "featured": true
+    },
+    {
+      "id": "demo-mvp",
+      "name": {
+        "es": "Colección Demo (Pruebas MVP)",
+        "en": "Demo Collection (MVP Tests)"
+      },
+      "subtitle": {
+        "es": "3 obras piloto en formatos 4:3, 3:4 y 1:1 para calibración y pruebas técnicas",
+        "en": "3 pilot artworks in 4:3, 3:4, and 1:1 formats for technical calibration"
+      },
+      "catalogPath": "data/collections/demo-mvp/catalog.json",
+      "coverImage": "assets/images/obra-01-portal-tungurahua.jpg",
+      "defaultPlaybackMode": "ar",
+      "artworkCount": 3,
+      "status": "published",
+      "featured": false
+    }
+  ]
+}

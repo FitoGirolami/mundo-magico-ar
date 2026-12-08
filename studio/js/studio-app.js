@@ -1,14 +1,18 @@
 /**
- * Mundo Mágico AR Studio — Main Application Controller
- * Local browser-based curatorial editor: zero tokens, zero backend required.
+ * Mundo Mágico AR Studio — Multi-Collection Curatorial Editor
+ * Supports multiple independent collections, AR vs Videoguide playback mode configuration,
+ * live spatial overlay preview, in-browser .mind compilation, and collection QR export.
  */
 
 import { compileMindTargets, downloadBinaryFile } from './mind-compiler.js';
 import { buildViewerUrl, generateQrSvg, downloadQrPng, downloadQrSvg } from './qr-generator.js';
 import { OverlayPreview } from './preview.js';
 
-const STUDIO_DRAFT_KEY = 'mmar_studio_draft_catalog';
 const STUDIO_PREVIEW_KEY = 'mmar_studio_preview_catalog';
+
+function draftKeyFor(collectionId) {
+  return `mmar_studio_draft_${collectionId || 'default'}`;
+}
 
 function resolveRootAsset(path) {
   if (!path) return '';
@@ -17,18 +21,19 @@ function resolveRootAsset(path) {
 }
 
 function slugify(str) {
-  return (str || 'nueva-obra')
+  return (str || 'nueva-estacion')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'nueva-obra';
+    .replace(/^-+|-+$/g, '') || 'nueva-estacion';
 }
 
 function formatAspectLabel(w, h) {
   const ratio = w / h;
   if (Math.abs(ratio - 4 / 3) < 0.04) return '4:3';
   if (Math.abs(ratio - 3 / 4) < 0.04) return '3:4';
+  if (Math.abs(ratio - 2 / 3) < 0.04) return '2:3';
   if (Math.abs(ratio - 16 / 9) < 0.04) return '16:9';
   if (Math.abs(ratio - 9 / 16) < 0.04) return '9:16';
   if (Math.abs(ratio - 1) < 0.04) return '1:1';
@@ -36,6 +41,10 @@ function formatAspectLabel(w, h) {
 }
 
 const dom = {
+  collectionSelect: document.getElementById('studio-collection-select'),
+  btnNewCollection: document.getElementById('btn-new-collection'),
+  collectionPlaybackMode: document.getElementById('collection-playback-mode'),
+
   artworkCount: document.getElementById('artwork-count'),
   artworkList: document.getElementById('artwork-list'),
   form: document.getElementById('artwork-form'),
@@ -83,9 +92,10 @@ const preview = new OverlayPreview({
 });
 
 const state = {
+  registry: null,
+  collectionId: null,
   catalog: null,
   selectedId: null,
-  // Local session object URLs for newly uploaded files (never stored in exported catalog.json)
   localImages: new Map(),
   localVideos: new Map(),
   compiledMindBlobUrl: null,
@@ -97,7 +107,7 @@ function showToast(msg) {
   dom.toast.textContent = msg;
   dom.toast.classList.remove('is-hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => dom.toast.classList.add('is-hidden'), 3200);
+  toastTimer = setTimeout(() => dom.toast.classList.add('is-hidden'), 3400);
 }
 
 function getSelectedArtwork() {
@@ -120,10 +130,22 @@ function normalizeTargetIndices() {
 
 function persistDraft() {
   try {
-    localStorage.setItem(STUDIO_DRAFT_KEY, JSON.stringify(state.catalog));
+    localStorage.setItem(draftKeyFor(state.collectionId), JSON.stringify(state.catalog));
   } catch {
-    // ignore storage quota errors
+    // ignore storage quota
   }
+}
+
+function renderCollectionSelect() {
+  if (!state.registry?.collections) return;
+  dom.collectionSelect.innerHTML = '';
+  state.registry.collections.forEach((col) => {
+    const opt = document.createElement('option');
+    opt.value = col.id;
+    opt.textContent = col.name?.es || col.id;
+    if (col.id === state.collectionId) opt.selected = true;
+    dom.collectionSelect.appendChild(opt);
+  });
 }
 
 function renderArtworkList() {
@@ -148,9 +170,14 @@ function renderArtworkList() {
     title.className = 'artwork-item-title';
     title.textContent = art.title?.es || art.id;
 
+    const modeBadge =
+      art.playback?.mode && art.playback.mode !== 'inherit'
+        ? art.playback.mode.toUpperCase()
+        : (state.catalog.collection?.defaultPlaybackMode || 'ar').toUpperCase();
+
     const sub = document.createElement('span');
     sub.className = 'artwork-item-sub';
-    sub.textContent = `#${art.targetIndex} · ${art.aspectRatioLabel || '—'} · ${art.status}`;
+    sub.textContent = `#${art.targetIndex} · ${art.aspectRatioLabel || '—'} · ${modeBadge} · ${art.status}`;
 
     meta.append(title, sub);
     li.append(img, meta);
@@ -169,8 +196,9 @@ function syncFormFromArtwork(art) {
   f.targetImage.value = art.targetImage || '';
   f.video.value = art.video || '';
 
+  f.playbackMode.value = art.playback?.mode || 'inherit';
   f.autoplay.checked = art.playback?.autoplay !== false;
-  f.loop.checked = art.playback?.loop !== false;
+  f.loop.checked = art.playback?.loop === true;
   f.startMuted.checked = art.playback?.startMuted !== false;
   f.onTargetLost.value = art.playback?.onTargetLost || 'pause';
 
@@ -224,7 +252,13 @@ function updateRangeReadouts(t) {
 
 function updateQr() {
   const art = getSelectedArtwork();
-  const url = buildViewerUrl(dom.qrBaseUrl.value, art?.id, dom.qrDeepLink.checked);
+  const mode = state.catalog?.collection?.defaultPlaybackMode || 'ar';
+  const url = buildViewerUrl(dom.qrBaseUrl.value, {
+    collectionId: state.collectionId,
+    playbackMode: mode,
+    artworkId: art?.id,
+    includeArtwork: dom.qrDeepLink.checked,
+  });
   try {
     dom.qrPreview.innerHTML = generateQrSvg(url, 4, 1);
     dom.qrPreview.title = url;
@@ -253,18 +287,13 @@ function applyFormChanges(event) {
   if (!art) return;
   const f = dom.form.elements;
 
-  // Handle uniform scale lock
   if (dom.lockScale.checked && event?.target) {
-    if (event.target.name === 'scaleX') {
-      f.scaleY.value = f.scaleX.value;
-    } else if (event.target.name === 'scaleY') {
-      f.scaleX.value = f.scaleY.value;
-    }
+    if (event.target.name === 'scaleX') f.scaleY.value = f.scaleX.value;
+    else if (event.target.name === 'scaleY') f.scaleX.value = f.scaleY.value;
   }
 
   const newId = slugify(f.id.value);
   if (newId !== art.id) {
-    // Re-key any local blobs if id changed
     if (state.localImages.has(art.id)) {
       state.localImages.set(newId, state.localImages.get(art.id));
       state.localImages.delete(art.id);
@@ -283,6 +312,7 @@ function applyFormChanges(event) {
   art.video = f.video.value.trim();
 
   art.playback = {
+    mode: f.playbackMode.value || 'inherit',
     autoplay: f.autoplay.checked,
     loop: f.loop.checked,
     startMuted: f.startMuted.checked,
@@ -290,21 +320,9 @@ function applyFormChanges(event) {
   };
 
   art.transform = {
-    position: {
-      x: Number(f.posX.value),
-      y: Number(f.posY.value),
-      z: Number(f.posZ.value),
-    },
-    rotation: {
-      x: Number(f.rotX.value),
-      y: Number(f.rotY.value),
-      z: Number(f.rotZ.value),
-    },
-    scale: {
-      x: Number(f.scaleX.value),
-      y: Number(f.scaleY.value),
-      z: 1,
-    },
+    position: { x: Number(f.posX.value), y: Number(f.posY.value), z: Number(f.posZ.value) },
+    rotation: { x: Number(f.rotX.value), y: Number(f.rotY.value), z: Number(f.rotZ.value) },
+    scale: { x: Number(f.scaleX.value), y: Number(f.scaleY.value), z: 1 },
     opacity: Number(f.opacity.value),
   };
 
@@ -325,20 +343,22 @@ function applyFormChanges(event) {
 
 function createNewArtwork() {
   const nextNum = String(state.catalog.artworks.length + 1).padStart(2, '0');
-  const id = `obra-${nextNum}-nueva`;
+  const id = `estacion-${nextNum}-nueva`;
+  const baseAssetPrefix = `assets/collections/${state.collectionId}`;
   const art = {
     id,
     targetIndex: state.catalog.artworks.length,
-    title: { es: `Nueva Obra ${nextNum}`, en: `New Artwork ${nextNum}` },
-    author: 'Artista invitado',
+    title: { es: `Nueva Estación ${nextNum}`, en: `New Station ${nextNum}` },
+    author: 'Museo de Arte La Aldea Mágica',
     credits: { es: 'Créditos de obra', en: 'Artwork credits' },
     year: String(new Date().getFullYear()),
-    room: { es: `Sala ${nextNum}`, en: `Gallery ${nextNum}` },
+    room: { es: `Estación ${nextNum}`, en: `Station ${nextNum}` },
     medium: { es: 'Obra con capa audiovisual AR', en: 'Artwork with AR video layer' },
-    targetImage: 'assets/images/obra-01-portal-tungurahua.jpg',
-    video: 'assets/videos/obra-01-portal-tungurahua.mp4',
-    aspectRatio: 1.3333,
-    aspectRatioLabel: '4:3',
+    targetImage: `${baseAssetPrefix}/images/${id}.jpg`,
+    video: `${baseAssetPrefix}/videos/${id}.mp4`,
+    aspectRatio: 0.75,
+    aspectRatioLabel: '3:4',
+    videoAspectRatio: 0.5625,
     transform: {
       position: { x: 0, y: 0, z: 0.005 },
       rotation: { x: 0, y: 0, z: 0 },
@@ -350,19 +370,97 @@ function createNewArtwork() {
       en: 'Curatorial description in English.',
     },
     subtitles: { es: '', en: '' },
-    playback: {
-      autoplay: true,
-      loop: true,
-      startMuted: true,
-      onTargetLost: 'pause',
-    },
+    playback: { mode: 'inherit', autoplay: true, loop: false, startMuted: true, onTargetLost: 'pause' },
     status: 'draft',
   };
 
   state.catalog.artworks.push(art);
   persistDraft();
   selectArtwork(art.id);
-  showToast('Nueva obra creada. Carga su imagen JPG/PNG y video MP4.');
+  showToast('Nueva estación creada. Carga su imagen JPG/PNG y video MP4.');
+}
+
+function createNewCollection() {
+  const name = window.prompt('Nombre de la nueva colección (ej. Exposición Libro Vol. 1):');
+  if (!name || !name.trim()) return;
+
+  const colId = slugify(name.trim());
+  if (state.registry.collections.some((c) => c.id === colId)) {
+    showToast(`Ya existe una colección con el identificador "${colId}".`);
+    return;
+  }
+
+  const entry = {
+    id: colId,
+    name: { es: name.trim(), en: name.trim() },
+    subtitle: { es: 'Nueva colección independiente', en: 'New independent collection' },
+    catalogPath: `data/collections/${colId}/catalog.json`,
+    coverImage: `assets/collections/${colId}/images/00-estacion-01.jpg`,
+    defaultPlaybackMode: 'ar',
+    artworkCount: 1,
+    status: 'draft',
+    featured: false,
+  };
+
+  const newCatalog = {
+    schemaVersion: '2.0.0',
+    collection: {
+      id: colId,
+      name: { es: name.trim(), en: name.trim() },
+      institution: { es: 'Museo de Arte La Aldea Mágica · La Casa del Duende', en: 'La Aldea Mágica Art Museum' },
+      location: 'Baños de Agua Santa, Ecuador',
+      defaultLanguage: 'es',
+      supportedLanguages: ['es', 'en'],
+      defaultPlaybackMode: 'ar',
+    },
+    tracking: {
+      mindFile: `assets/collections/${colId}/targets/targets.mind`,
+      maxTrack: 1,
+      filterMinCF: 0.0005,
+      filterBeta: 500,
+      warmupTolerance: 4,
+      missTolerance: 8,
+    },
+    artworks: [
+      {
+        id: 'estacion-00-primera',
+        targetIndex: 0,
+        title: { es: 'Estación 01', en: 'Station 01' },
+        author: 'Museo de Arte La Aldea Mágica',
+        credits: { es: 'Créditos de la colección', en: 'Collection credits' },
+        year: String(new Date().getFullYear()),
+        room: { es: 'Estación 01', en: 'Station 01' },
+        medium: { es: 'Obra con capa audiovisual', en: 'Artwork with audiovisual layer' },
+        targetImage: `assets/collections/${colId}/images/00-estacion-01.jpg`,
+        video: `assets/collections/${colId}/videos/00-estacion-01.mp4`,
+        aspectRatio: 0.75,
+        aspectRatioLabel: '3:4',
+        videoAspectRatio: 0.5625,
+        transform: {
+          position: { x: 0, y: 0, z: 0.005 },
+          rotation: { x: 0, y: 0, z: 0 },
+          scale: { x: 1, y: 1, z: 1 },
+          opacity: 1,
+        },
+        description: { es: 'Descripción curatorial.', en: 'Curatorial description.' },
+        subtitles: { es: '', en: '' },
+        playback: { mode: 'inherit', autoplay: true, loop: false, startMuted: true, onTargetLost: 'pause' },
+        status: 'draft',
+      },
+    ],
+  };
+
+  state.registry.collections.push(entry);
+  state.collectionId = colId;
+  state.catalog = newCatalog;
+  state.localImages.clear();
+  state.localVideos.clear();
+  state.compiledMindBlobUrl = null;
+  persistDraft();
+  renderCollectionSelect();
+  dom.collectionPlaybackMode.value = 'ar';
+  selectArtwork(newCatalog.artworks[0].id);
+  showToast(`Colección "${name.trim()}" creada en borrador local. Exporta su catalog.json y targets.mind al terminar.`);
 }
 
 function moveSelected(delta) {
@@ -380,7 +478,7 @@ function moveSelected(delta) {
 
 function deleteSelected() {
   if (state.catalog.artworks.length <= 1) {
-    showToast('El catálogo debe conservar al menos una obra.');
+    showToast('La colección debe conservar al menos una estación.');
     return;
   }
   const idx = state.catalog.artworks.findIndex((a) => a.id === state.selectedId);
@@ -392,7 +490,7 @@ function deleteSelected() {
   normalizeTargetIndices();
   persistDraft();
   selectArtwork(state.catalog.artworks[Math.max(0, idx - 1)].id);
-  showToast(`Obra "${removed.id}" eliminada.`);
+  showToast(`Estación "${removed.id}" eliminada.`);
 }
 
 async function handleCompileMind() {
@@ -415,20 +513,20 @@ async function handleCompileMind() {
     });
 
     const kb = (result.byteLength / 1024).toFixed(1);
-    if (state.compiledMindBlobUrl) {
-      URL.revokeObjectURL(state.compiledMindBlobUrl);
-    }
+    if (state.compiledMindBlobUrl) URL.revokeObjectURL(state.compiledMindBlobUrl);
     state.compiledMindBlobUrl = URL.createObjectURL(
       new Blob([result.buffer], { type: 'application/octet-stream' })
     );
+
+    const targetPath = state.catalog.tracking?.mindFile || `assets/collections/${state.collectionId}/targets/targets.mind`;
     dom.compilerBadge.textContent = 'Compilado';
     dom.compilerBadge.classList.remove('is-working');
     dom.compileSizeLabel.textContent = `${result.targetCount} objetivos · ${kb} KB`;
     dom.compileStatusText.innerHTML =
-      `Archivo <code>targets.mind</code> listo (${kb} KB). Colócalo en <code>assets/targets/targets.mind</code> junto a tu <code>data/catalog.json</code>.`;
+      `Archivo <code>targets.mind</code> listo (${kb} KB). Colócalo en <code>${targetPath}</code>.`;
 
     downloadBinaryFile(result.buffer, 'targets.mind');
-    showToast(`targets.mind compilado con éxito (${result.targetCount} obras, ${kb} KB).`);
+    showToast(`targets.mind compilado con éxito (${result.targetCount} objetivos, ${kb} KB).`);
   } catch (err) {
     console.error('[AR Studio] Compilation failed:', err);
     dom.compilerBadge.textContent = 'Error';
@@ -449,37 +547,31 @@ function exportCatalogJson() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'catalog.json';
+  a.download = `catalog-${state.collectionId}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
-  showToast('catalog.json exportado. Guárdalo en /data/catalog.json.');
+  showToast(`Exportado catalog-${state.collectionId}.json (guardar en data/collections/${state.collectionId}/catalog.json).`);
 }
 
 function launchViewerPreview() {
   normalizeTargetIndices();
-  // Clone catalog and substitute live session blob URLs so newly uploaded media
-  // and freshly compiled .mind can be tested in /viewer/?preview=studio before Git publish.
   const previewCatalog = JSON.parse(JSON.stringify(state.catalog));
   if (state.compiledMindBlobUrl) {
     previewCatalog.tracking = previewCatalog.tracking || {};
     previewCatalog.tracking.mindFile = state.compiledMindBlobUrl;
   }
   previewCatalog.artworks.forEach((art) => {
-    if (state.localImages.has(art.id)) {
-      art.targetImage = state.localImages.get(art.id);
-    }
-    if (state.localVideos.has(art.id)) {
-      art.video = state.localVideos.get(art.id);
-    }
+    if (state.localImages.has(art.id)) art.targetImage = state.localImages.get(art.id);
+    if (state.localVideos.has(art.id)) art.video = state.localVideos.get(art.id);
   });
   localStorage.setItem(STUDIO_PREVIEW_KEY, JSON.stringify(previewCatalog));
-  window.open('../viewer/?preview=studio', '_blank', 'noopener');
+  const mode = previewCatalog.collection?.defaultPlaybackMode || 'ar';
+  window.open(`../viewer/?preview=studio&playback=${encodeURIComponent(mode)}`, '_blank', 'noopener');
 }
 
 function wireEvents() {
-  // Inspector tabs
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
@@ -488,10 +580,21 @@ function wireEvents() {
     });
   });
 
+  dom.collectionSelect.addEventListener('change', (e) => loadCollection(e.target.value, false));
+  dom.btnNewCollection.addEventListener('click', createNewCollection);
+
+  dom.collectionPlaybackMode.addEventListener('change', (e) => {
+    if (!state.catalog.collection) state.catalog.collection = { id: state.collectionId };
+    state.catalog.collection.defaultPlaybackMode = e.target.value;
+    persistDraft();
+    renderArtworkList();
+    updateQr();
+    showToast(`Modo predeterminado de la colección: ${e.target.value === 'videoguide' ? 'Videoguía' : 'Realidad aumentada'}.`);
+  });
+
   dom.form.addEventListener('input', applyFormChanges);
   dom.form.addEventListener('change', applyFormChanges);
 
-  // Local image upload -> detects exact dimensions & aspectRatio
   dom.inputImageFile.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     const art = getSelectedArtwork();
@@ -502,7 +605,7 @@ function wireEvents() {
     probe.onload = () => {
       art.aspectRatio = Number((probe.naturalWidth / probe.naturalHeight).toFixed(4));
       art.aspectRatioLabel = formatAspectLabel(probe.naturalWidth, probe.naturalHeight);
-      art.targetImage = `assets/images/${file.name}`;
+      art.targetImage = `assets/collections/${state.collectionId}/images/${file.name}`;
       state.localImages.set(art.id, objUrl);
       persistDraft();
       selectArtwork(art.id);
@@ -512,14 +615,13 @@ function wireEvents() {
     e.target.value = '';
   });
 
-  // Local video upload
   dom.inputVideoFile.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     const art = getSelectedArtwork();
     if (!file || !art) return;
 
     const objUrl = URL.createObjectURL(file);
-    art.video = `assets/videos/${file.name}`;
+    art.video = `assets/collections/${state.collectionId}/videos/${file.name}`;
     state.localVideos.set(art.id, objUrl);
     persistDraft();
     selectArtwork(art.id);
@@ -527,7 +629,6 @@ function wireEvents() {
     e.target.value = '';
   });
 
-  // Preview controls
   dom.toggleGrid.addEventListener('change', () => preview.setGridVisible(dom.toggleGrid.checked));
   dom.btnPreviewPlay.addEventListener('click', () => preview.togglePlayback());
   dom.btnResetTransform.addEventListener('click', () => {
@@ -543,7 +644,6 @@ function wireEvents() {
     selectArtwork(art.id);
   });
 
-  // Sidebar & topbar actions
   dom.btnAddArtwork.addEventListener('click', createNewArtwork);
   dom.btnMoveUp.addEventListener('click', () => moveSelected(-1));
   dom.btnMoveDown.addEventListener('click', () => moveSelected(1));
@@ -553,77 +653,107 @@ function wireEvents() {
   dom.btnCompile1.addEventListener('click', handleCompileMind);
   dom.btnCompile2.addEventListener('click', handleCompileMind);
 
-  // Import JSON
   dom.inputImportJson.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
       if (!Array.isArray(parsed.artworks) || !parsed.artworks.length) {
-        throw new Error('JSON sin obras válidas.');
+        throw new Error('JSON sin estaciones válidas.');
       }
       state.catalog = parsed;
+      dom.collectionPlaybackMode.value = parsed.collection?.defaultPlaybackMode || 'ar';
       persistDraft();
       selectArtwork(state.catalog.artworks[0].id);
-      showToast(`Catálogo importado (${state.catalog.artworks.length} obras).`);
+      showToast(`Catálogo importado (${state.catalog.artworks.length} estaciones).`);
     } catch (err) {
       showToast(`No se pudo importar JSON: ${err.message}`);
     }
     e.target.value = '';
   });
 
-  // Reset to repository catalog.json
   dom.btnResetDefault.addEventListener('click', async () => {
-    localStorage.removeItem(STUDIO_DRAFT_KEY);
+    localStorage.removeItem(draftKeyFor(state.collectionId));
     localStorage.removeItem(STUDIO_PREVIEW_KEY);
     state.localImages.clear();
     state.localVideos.clear();
-    await loadBaseCatalog(true);
-    showToast('Catálogo restaurado desde data/catalog.json.');
+    state.compiledMindBlobUrl = null;
+    await loadCollection(state.collectionId, true);
+    showToast('Colección restaurada desde el repositorio.');
   });
 
-  // QR Controls
   dom.qrBaseUrl.addEventListener('input', updateQr);
   dom.qrDeepLink.addEventListener('change', updateQr);
   dom.btnDownloadQrPng.addEventListener('click', () => {
     const art = getSelectedArtwork();
-    const url = buildViewerUrl(dom.qrBaseUrl.value, art?.id, dom.qrDeepLink.checked);
-    const label = dom.qrDeepLink.checked && art ? art.title?.es || art.id : 'Mundo Mágico AR';
-    downloadQrPng(url, label, `qr-${art?.id || 'exposicion'}.png`);
+    const mode = state.catalog?.collection?.defaultPlaybackMode || 'ar';
+    const url = buildViewerUrl(dom.qrBaseUrl.value, {
+      collectionId: state.collectionId,
+      playbackMode: mode,
+      artworkId: art?.id,
+      includeArtwork: dom.qrDeepLink.checked,
+    });
+    const label = dom.qrDeepLink.checked && art
+      ? art.title?.es || art.id
+      : state.catalog?.collection?.name?.es || 'Mundo Mágico AR';
+    downloadQrPng(url, label, `qr-${state.collectionId}-${mode}.png`);
   });
   dom.btnDownloadQrSvg.addEventListener('click', () => {
     const art = getSelectedArtwork();
-    const url = buildViewerUrl(dom.qrBaseUrl.value, art?.id, dom.qrDeepLink.checked);
-    downloadQrSvg(url, `qr-${art?.id || 'exposicion'}.svg`);
+    const mode = state.catalog?.collection?.defaultPlaybackMode || 'ar';
+    const url = buildViewerUrl(dom.qrBaseUrl.value, {
+      collectionId: state.collectionId,
+      playbackMode: mode,
+      artworkId: art?.id,
+      includeArtwork: dom.qrDeepLink.checked,
+    });
+    downloadQrSvg(url, `qr-${state.collectionId}-${mode}.svg`);
   });
 }
 
-async function loadBaseCatalog(forceFetch = false) {
+async function loadCollection(collectionId, forceFetch = false) {
+  const entry =
+    state.registry.collections.find((c) => c.id === collectionId) ||
+    state.registry.collections.find((c) => c.id === state.registry.defaultCollection) ||
+    state.registry.collections[0];
+
+  state.collectionId = entry.id;
+  state.localImages.clear();
+  state.localVideos.clear();
+  state.compiledMindBlobUrl = null;
+  renderCollectionSelect();
+
   if (!forceFetch) {
-    const draft = localStorage.getItem(STUDIO_DRAFT_KEY);
+    const draft = localStorage.getItem(draftKeyFor(state.collectionId));
     if (draft) {
       try {
         const parsed = JSON.parse(draft);
         if (Array.isArray(parsed.artworks) && parsed.artworks.length) {
           state.catalog = parsed;
+          dom.collectionPlaybackMode.value = parsed.collection?.defaultPlaybackMode || 'ar';
           selectArtwork(state.catalog.artworks[0].id);
           return;
         }
       } catch {
-        // fall through to fetch
+        // fall back to repository fetch
       }
     }
   }
 
-  const res = await fetch(resolveRootAsset('data/catalog.json'), { cache: 'no-cache' });
+  const res = await fetch(resolveRootAsset(entry.catalogPath), { cache: 'no-cache' });
   state.catalog = await res.json();
+  dom.collectionPlaybackMode.value = state.catalog.collection?.defaultPlaybackMode || 'ar';
   selectArtwork(state.catalog.artworks[0].id);
 }
 
 async function init() {
   dom.qrBaseUrl.value = new URL('../viewer/', window.location.href).href;
   wireEvents();
-  await loadBaseCatalog(false);
+
+  const regRes = await fetch(resolveRootAsset('data/collections.json'), { cache: 'no-cache' });
+  state.registry = await regRes.json();
+  const requested = new URLSearchParams(window.location.search).get('collection');
+  await loadCollection(requested || state.registry.defaultCollection, false);
 }
 
 init();

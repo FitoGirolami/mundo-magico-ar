@@ -1,0 +1,369 @@
+{
+  "schemaVersion": "2.0.0",
+  "collection": {
+    "id": "la-aldea-magica-videoguia",
+    "name": {
+      "es": "La Aldea Mágica — Videoguía",
+      "en": "La Aldea Mágica — Video Guide"
+    },
+    "institution": {
+      "es": "Museo de Arte La Aldea Mágica · La Casa del Duende",
+      "en": "La Aldea Mágica Art Museum · La Casa del Duende"
+    },
+    "location": "Baños de Agua Santa, Ecuador",
+    "defaultLanguage": "es",
+    "supportedLanguages": ["es", "en"],
+    "defaultPlaybackMode": "ar"
+  },
+  "tracking": {
+    "mindFile": "assets/collections/la-aldea-magica-videoguia/targets/targets.mind",
+    "maxTrack": 1,
+    "filterMinCF": 0.0005,
+    "filterBeta": 500,
+    "warmupTolerance": 4,
+    "missTolerance": 8
+  },
+  "artworks": [
+    {
+      "id": "estacion-00-bienvenida",
+      "targetIndex": 0,
+      "title": { "es": "Estación 01 · Bienvenida", "en": "Station 01 · Welcome" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 01 · Umbral de Bienvenida", "en": "Station 01 · Welcome Threshold" },
+      "medium": { "es": "Marcador original #00 · Video vertical 9:16", "en": "Original marker #00 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/00-audioguia-01.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/00-audioguia-01.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Bienvenida al recorrido audiovisual de La Casa del Duende y el Museo de Arte La Aldea Mágica en Baños de Agua Santa.",
+        "en": "Welcome to the audiovisual tour of La Casa del Duende and La Aldea Mágica Art Museum in Baños de Agua Santa."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-01-mision-vision",
+      "targetIndex": 1,
+      "title": { "es": "Estación 02 · Misión y Visión", "en": "Station 02 · Mission & Vision" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 02 · Misión y Visión", "en": "Station 02 · Mission & Vision" },
+      "medium": { "es": "Marcador original #01 · Video vertical 9:16", "en": "Original marker #01 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/01-audioguia-02.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/01-audioguia-02.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Propósito artístico, cultural y educativo de La Casa del Duende y del jardín museográfico La Aldea Mágica.",
+        "en": "Artistic, cultural, and educational purpose of La Casa del Duende and La Aldea Mágica Art Museum."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-02-pista-3",
+      "targetIndex": 2,
+      "title": { "es": "Estación 03 · Pista 3", "en": "Station 03 · Track 3" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 03 · Recorrido", "en": "Station 03 · Tour" },
+      "medium": { "es": "Marcador original #02 · Video vertical 9:16", "en": "Original marker #02 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/02-audioguia-03.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/02-audioguia-03.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Tercera estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Third audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-03-pista-4",
+      "targetIndex": 3,
+      "title": { "es": "Estación 04 · Pista 4", "en": "Station 04 · Track 4" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 04 · Recorrido", "en": "Station 04 · Tour" },
+      "medium": { "es": "Marcador original #03 · Video vertical 9:16", "en": "Original marker #03 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/03-audioguia-04.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/03-audioguia-04.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Cuarta estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Fourth audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-04-pista-5",
+      "targetIndex": 4,
+      "title": { "es": "Estación 05 · Pista 5", "en": "Station 05 · Track 5" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 05 · Recorrido", "en": "Station 05 · Tour" },
+      "medium": { "es": "Marcador original #04 · Video vertical 9:16", "en": "Original marker #04 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/04-audioguia-05.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/04-audioguia-05.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Quinta estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Fifth audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-05-pista-6",
+      "targetIndex": 5,
+      "title": { "es": "Estación 06 · Pista 6", "en": "Station 06 · Track 6" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 06 · Recorrido", "en": "Station 06 · Tour" },
+      "medium": { "es": "Marcador original #05 · Video vertical 9:16", "en": "Original marker #05 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/05-audioguia-06.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/05-audioguia-06.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Sexta estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Sixth audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-06-pista-7",
+      "targetIndex": 6,
+      "title": { "es": "Estación 07 · Pista 7", "en": "Station 07 · Track 7" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 07 · Recorrido", "en": "Station 07 · Tour" },
+      "medium": { "es": "Marcador original #06 · Video vertical 9:16", "en": "Original marker #06 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/06-audioguia-07.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/06-audioguia-07.mp4",
+      "aspectRatio": 0.6641,
+      "aspectRatioLabel": "2:3",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Séptima estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Seventh audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-07-pista-8",
+      "targetIndex": 7,
+      "title": { "es": "Estación 08 · Pista 8", "en": "Station 08 · Track 8" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 08 · Recorrido", "en": "Station 08 · Tour" },
+      "medium": { "es": "Marcador original #07 · Video vertical 9:16", "en": "Original marker #07 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/07-audioguia-08.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/07-audioguia-08.mp4",
+      "aspectRatio": 0.6641,
+      "aspectRatioLabel": "2:3",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Octava estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Eighth audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-08-pista-9",
+      "targetIndex": 8,
+      "title": { "es": "Estación 09 · Pista 9", "en": "Station 09 · Track 9" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 09 · Recorrido", "en": "Station 09 · Tour" },
+      "medium": { "es": "Marcador original #08 · Video vertical 9:16", "en": "Original marker #08 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/08-audioguia-09.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/08-audioguia-09.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Novena estación audiovisual del recorrido oficial de La Aldea Mágica.",
+        "en": "Ninth audiovisual station in the official La Aldea Mágica tour."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-09-cierre",
+      "targetIndex": 9,
+      "title": { "es": "Estación 10 · Cierre", "en": "Station 10 · Closing" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 10 · Cierre del Recorrido", "en": "Station 10 · Tour Closing" },
+      "medium": { "es": "Marcador original #09 · Video vertical 9:16", "en": "Original marker #09 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/09-audioguia-10.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/09-audioguia-10.mp4",
+      "aspectRatio": 0.705,
+      "aspectRatioLabel": "7:10",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Reflexión final y cierre del recorrido museográfico en La Aldea Mágica.",
+        "en": "Final reflection and closing of the museum tour at La Aldea Mágica."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "estacion-10-pista-11",
+      "targetIndex": 10,
+      "title": { "es": "Estación 11 · Pista 11", "en": "Station 11 · Track 11" },
+      "author": "La Casa del Duende · Fito Girolami",
+      "credits": {
+        "es": "Museo de Arte La Aldea Mágica · Videoguía oficial",
+        "en": "La Aldea Mágica Art Museum · Official Video Guide"
+      },
+      "year": "2025",
+      "room": { "es": "Estación 11 · Epílogo", "en": "Station 11 · Epilogue" },
+      "medium": { "es": "Marcador original #10 · Video vertical 9:16", "en": "Original marker #10 · Vertical 9:16 video" },
+      "targetImage": "assets/collections/la-aldea-magica-videoguia/images/10-audioguia-11.jpg",
+      "video": "assets/collections/la-aldea-magica-videoguia/videos/10-audioguia-11.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.5625,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Undécima estación audiovisual de la videoguía de La Aldea Mágica.",
+        "en": "Eleventh audiovisual station in the La Aldea Mágica video guide."
+      },
+      "subtitles": { "es": "", "en": "" },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": false, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    }
+  ]
+}

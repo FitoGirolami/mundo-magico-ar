@@ -1,13 +1,19 @@
 /**
- * QR code generator for museum exhibition wall labels (SVG & high-res PNG).
+ * QR code generator for museum exhibition collections & wall labels (SVG & PNG).
  * Powered by vendored MIT qrcode-generator@1.4.4 (window.qrcode).
  */
 
-export function buildViewerUrl(baseUrl, artworkId = null, includeArtwork = false) {
+export function buildViewerUrl(baseUrl, { collectionId = null, playbackMode = null, artworkId = null, includeArtwork = false } = {}) {
   const fallback = new URL('../viewer/', window.location.href).href;
   const raw = (baseUrl || '').trim() || fallback;
   try {
     const url = new URL(raw);
+    if (collectionId) {
+      url.searchParams.set('collection', collectionId);
+    }
+    if (playbackMode === 'ar' || playbackMode === 'videoguide') {
+      url.searchParams.set('playback', playbackMode);
+    }
     if (includeArtwork && artworkId) {
       url.searchParams.set('obra', artworkId);
     }
@@ -55,12 +61,11 @@ export function downloadQrPng(text, label = 'Mundo Mágico AR', filename = 'mund
   canvas.height = size + footerHeight;
   const ctx = canvas.getContext('2d');
 
-  // Print-ready museum card background
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const cell = (size - padding * 2) / count;
-  ctx.fillStyle = '#111114';
+  ctx.fillStyle = '#101612';
   for (let r = 0; r < count; r++) {
     for (let c = 0; c < count; c++) {
       if (qr.isDark(r, c)) {
@@ -74,15 +79,14 @@ export function downloadQrPng(text, label = 'Mundo Mágico AR', filename = 'mund
     }
   }
 
-  // Museum caption
-  ctx.fillStyle = '#111114';
-  ctx.font = '600 24px Georgia, serif';
+  ctx.fillStyle = '#101612';
+  ctx.font = '600 22px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(label.slice(0, 38), size / 2, size + 24);
+  ctx.fillText(label.slice(0, 42), size / 2, size + 24);
 
   ctx.fillStyle = '#5f5b52';
   ctx.font = '500 16px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif';
-  ctx.fillText('Mundo Mágico AR · Escanea para activar la obra', size / 2, size + 58);
+  ctx.fillText('Mundo Mágico AR · Escanea para activar la experiencia', size / 2, size + 58);
 
   const url = canvas.toDataURL('image/png');
   const a = document.createElement('a');

@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "2.0.0",
+  "collection": {
+    "id": "demo-mvp",
+    "name": {
+      "es": "Colección Demo (Pruebas MVP)",
+      "en": "Demo Collection (MVP Tests)"
+    },
+    "institution": {
+      "es": "Museo de Arte La Aldea Mágica · La Casa del Duende",
+      "en": "La Aldea Mágica Art Museum · La Casa del Duende"
+    },
+    "location": "Baños de Agua Santa, Ecuador",
+    "defaultLanguage": "es",
+    "supportedLanguages": ["es", "en"],
+    "defaultPlaybackMode": "ar"
+  },
+  "tracking": {
+    "mindFile": "assets/targets/targets.mind",
+    "maxTrack": 1,
+    "filterMinCF": 0.0005,
+    "filterBeta": 500,
+    "warmupTolerance": 4,
+    "missTolerance": 8
+  },
+  "artworks": [
+    {
+      "id": "obra-01-portal-tungurahua",
+      "targetIndex": 0,
+      "title": { "es": "El Portal del Tungurahua", "en": "The Portal of Tungurahua" },
+      "author": "Colectivo Demo La Aldea Mágica",
+      "credits": {
+        "es": "Obra de demostración original · Colección piloto Baños de Agua Santa, 2026",
+        "en": "Original demonstration artwork · Baños de Agua Santa pilot collection, 2026"
+      },
+      "year": "2026",
+      "room": { "es": "Sala I · Umbral Andino", "en": "Gallery I · Andean Threshold" },
+      "medium": { "es": "Pintura digital museográfica con capa audiovisual aumentada", "en": "Museum digital painting with augmented audiovisual layer" },
+      "targetImage": "assets/images/obra-01-portal-tungurahua.jpg",
+      "video": "assets/videos/obra-01-portal-tungurahua.mp4",
+      "aspectRatio": 1.3333,
+      "aspectRatioLabel": "4:3",
+      "videoAspectRatio": 1.3333,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Inspirada en la silueta tutelar del volcán Tungurahua sobre el valle de Baños de Agua Santa, esta pieza abre el recorrido con un umbral de piedra tallada, orquídeas de bosque nublado y anillos astronómicos.",
+        "en": "Inspired by the guardian silhouette of Mount Tungurahua above the Baños de Agua Santa valley, this piece opens the exhibition with a carved stone archway, cloud-forest orchids, and celestial rings."
+      },
+      "subtitles": {
+        "es": "assets/subtitles/obra-01-es.vtt",
+        "en": "assets/subtitles/obra-01-en.vtt"
+      },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": true, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "obra-02-jardin-luciernagas",
+      "targetIndex": 1,
+      "title": { "es": "Jardín de las Luciérnagas", "en": "Garden of Fireflies" },
+      "author": "Colectivo Demo La Aldea Mágica",
+      "credits": {
+        "es": "Obra de demostración original · Serie Bosque Nublado, 2026",
+        "en": "Original demonstration artwork · Cloud Forest Series, 2026"
+      },
+      "year": "2026",
+      "room": { "es": "Sala II · Nocturno Botánico", "en": "Gallery II · Botanical Nocturne" },
+      "medium": { "es": "Ilustración botánica contemporánea con animación espacial AR", "en": "Contemporary botanical illustration with spatial AR animation" },
+      "targetImage": "assets/images/obra-02-jardin-luciernagas.jpg",
+      "video": "assets/videos/obra-02-jardin-luciernagas.mp4",
+      "aspectRatio": 0.75,
+      "aspectRatioLabel": "3:4",
+      "videoAspectRatio": 0.75,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Al caer la neblina sobre la selva alta, helechos gigantes, colibríes iridiscentes y faroles cubiertos de musgo revelan un ecosistema luminoso en formato vertical.",
+        "en": "As mist descends over the highland forest, giant ferns, iridescent hummingbirds, and moss-covered lanterns unveil a luminous portrait ecosystem."
+      },
+      "subtitles": {
+        "es": "assets/subtitles/obra-02-es.vtt",
+        "en": "assets/subtitles/obra-02-en.vtt"
+      },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": true, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    },
+    {
+      "id": "obra-03-cascada-espejos",
+      "targetIndex": 2,
+      "title": { "es": "La Cascada de los Espejos", "en": "The Waterfall of Mirrors" },
+      "author": "Colectivo Demo La Aldea Mágica",
+      "credits": {
+        "es": "Obra de demostración original · Ciclo del Agua Andina, 2026",
+        "en": "Original demonstration artwork · Andean Water Cycle, 2026"
+      },
+      "year": "2026",
+      "room": { "es": "Sala III · Reflejos de Agua", "en": "Gallery III · Reflections of Water" },
+      "medium": { "es": "Composición surrealista en formato cuadrado con textura de video 3D", "en": "Square-format surrealist composition with 3D video texture" },
+      "targetImage": "assets/images/obra-03-cascada-espejos.jpg",
+      "video": "assets/videos/obra-03-cascada-espejos.mp4",
+      "aspectRatio": 1.0,
+      "aspectRatioLabel": "1:1",
+      "videoAspectRatio": 1.0,
+      "transform": {
+        "position": { "x": 0, "y": 0, "z": 0.005 },
+        "rotation": { "x": 0, "y": 0, "z": 0 },
+        "scale": { "x": 1, "y": 1, "z": 1 },
+        "opacity": 1
+      },
+      "description": {
+        "es": "Un homenaje a las cascadas que rodean Baños de Agua Santa: el agua cristalina atraviesa espejos de cobre y obsidiana manteniendo el anclaje en perspectiva.",
+        "en": "A tribute to the waterfalls surrounding Baños de Agua Santa: crystalline water flows through copper and obsidian mirrors while preserving perspective tracking."
+      },
+      "subtitles": {
+        "es": "assets/subtitles/obra-03-es.vtt",
+        "en": "assets/subtitles/obra-03-en.vtt"
+      },
+      "playback": { "mode": "inherit", "autoplay": true, "loop": true, "startMuted": true, "onTargetLost": "pause" },
+      "status": "published"
+    }
+  ]
+}

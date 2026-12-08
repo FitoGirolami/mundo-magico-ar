@@ -1,25 +1,26 @@
 /**
- * AR Engine: MindAR.js (v1.2.5) + Three.js (v0.160.0) spatial video tracking.
+ * AR Engine: MindAR.js (v1.2.5) + Three.js (v0.160.0)
  *
- * Key guarantees:
- * - True spatial 3D plane anchored to each physical target (never fullscreen fallback).
- * - Exact aspect ratio alignment (MindAR target width = 1.0, height = 1 / aspectRatio).
- * - Lazy video loading: only downloads and plays the currently recognized artwork.
- * - iOS Safari & Android Chrome compliant (<video playsinline webkit-playsinline muted>).
- * - Full resource cleanup on exit (camera tracks, WebGL textures, geometries, video buffers).
+ * Supports dual playback modes cleanly:
+ * 1. 'ar' (Realidad aumentada): True spatial 3D VideoTexture plane anchored over the marker,
+ *    preserving natural video aspect ratio (never stretching 9:16 video on 3:4 markers).
+ * 2. 'videoguide' (Videoguía): Triggers fullscreen conventional video player on detection,
+ *    pausing spatial video planes & suppressing duplicate re-triggers until visitor resumes scanning.
  */
 
 import * as THREE from 'three';
 import { MindARThree } from 'mindar-image-three';
-import { resolveRootAsset } from './catalog.js';
+import { resolveRootAsset, resolvePlaybackMode } from './catalog.js';
 
 const MAX_CACHED_VIDEOS = 2;
+const VIDEOGUIDE_COOLDOWN_MS = 1400;
 
 export class AREngine {
-  constructor({ container, catalog, artworks, callbacks = {} }) {
+  constructor({ container, catalog, artworks, playbackModeOverride = null, callbacks = {} }) {
     this.container = container;
     this.catalog = catalog;
     this.artworks = artworks;
+    this.playbackModeOverride = playbackModeOverride;
     this.callbacks = callbacks;
 
     this.mindarThree = null;
@@ -31,14 +32,18 @@ export class AREngine {
     this.userWantsSound = false;
     this.activeArtworkId = null;
 
-    // Map<artworkId, { artwork, anchor, mesh, geometry, material, video, texture, lastUsedAt }>
+    // Videoguide fullscreen modal lock & cooldown
+    this.videoguideOpen = false;
+    this.lastVideoguideCloseAt = 0;
+    this.lastVideoguideArtworkId = null;
+
     this.entries = new Map();
   }
 
-  /**
-   * Starts MindAR camera capture, image tracking, and Three.js render loop.
-   * Must be invoked inside a user gesture handler (click/tap) for mobile compatibility.
-   */
+  setPlaybackModeOverride(mode) {
+    this.playbackModeOverride = mode === 'ar' || mode === 'videoguide' ? mode : null;
+  }
+
   async start() {
     if (this.isRunning) return;
 
@@ -53,7 +58,6 @@ export class AREngine {
       throw err;
     }
 
-    // Clear any leftover nodes before mounting MindAR
     this.container.innerHTML = '';
 
     const tracking = this.catalog.tracking || {};
@@ -80,7 +84,6 @@ export class AREngine {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    // Register anchors for every published artwork matching its compiled .mind targetIndex
     for (const artwork of this.artworks) {
       this._registerArtworkAnchor(artwork);
     }
@@ -89,6 +92,7 @@ export class AREngine {
     this.isRunning = true;
 
     renderer.setAnimationLoop(() => {
+      if (this.videoguideOpen) return;
       const activeEntry = this.activeArtworkId ? this.entries.get(this.activeArtworkId) : null;
       if (activeEntry?.video && !activeEntry.video.paused) {
         this.callbacks.onTimeUpdate?.(activeEntry.video.currentTime, activeEntry.artwork);
@@ -99,14 +103,23 @@ export class AREngine {
 
   _registerArtworkAnchor(artwork) {
     const anchor = this.mindarThree.addAnchor(artwork.targetIndex);
-    const aspect = Number(artwork.aspectRatio) > 0 ? Number(artwork.aspectRatio) : 1;
-    const planeWidth = 1;
-    const planeHeight = 1 / aspect;
+    const targetAspect = Number(artwork.aspectRatio) > 0 ? Number(artwork.aspectRatio) : 1;
+    const videoAspect = Number(artwork.videoAspectRatio) > 0 ? Number(artwork.videoAspectRatio) : targetAspect;
+
+    // Fit plane cleanly to target height/width while preserving true video aspect ratio (zero distortion!)
+    const targetHeight = 1 / targetAspect;
+    let planeWidth = 1;
+    let planeHeight = 1 / videoAspect;
+    if (planeHeight > targetHeight * 1.12) {
+      // Tall 9:16 video on 3:4 marker: match marker height so it frames elegantly over the artwork
+      planeHeight = targetHeight;
+      planeWidth = planeHeight * videoAspect;
+    }
 
     const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
     const opacity = artwork.transform?.opacity ?? 1;
     const material = new THREE.MeshBasicMaterial({
-      color: 0x0d0e12,
+      color: 0x0c130f,
       transparent: opacity < 1,
       opacity,
       side: THREE.DoubleSide,
@@ -114,6 +127,7 @@ export class AREngine {
 
     const mesh = new THREE.Mesh(geometry, material);
     this._applyTransform(mesh, artwork.transform);
+    mesh.visible = false;
     anchor.group.add(mesh);
 
     const entry = {
@@ -148,11 +162,7 @@ export class AREngine {
       THREE.MathUtils.degToRad(Number(rot.y) || 0),
       THREE.MathUtils.degToRad(Number(rot.z) || 0)
     );
-    mesh.scale.set(
-      Number(scl.x) || 1,
-      Number(scl.y) || 1,
-      Number(scl.z) || 1
-    );
+    mesh.scale.set(Number(scl.x) || 1, Number(scl.y) || 1, Number(scl.z) || 1);
   }
 
   _ensureVideoAttached(entry) {
@@ -161,7 +171,6 @@ export class AREngine {
       return entry;
     }
 
-    // Evict oldest inactive videos if exceeding mobile memory budget
     this._evictInactiveVideos(entry.artwork.id);
 
     const { artwork } = entry;
@@ -170,7 +179,7 @@ export class AREngine {
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.crossOrigin = 'anonymous';
-    video.loop = artwork.playback?.loop !== false;
+    video.loop = artwork.playback?.loop === true;
     video.preload = 'auto';
     video.muted = this.userWantsSound ? false : (artwork.playback?.startMuted !== false);
     video.src = resolveRootAsset(artwork.video);
@@ -217,7 +226,7 @@ export class AREngine {
         entry.video.removeAttribute('src');
         entry.video.load();
       } catch {
-        // ignore cleanup errors
+        // ignore
       }
       entry.video = null;
     }
@@ -227,31 +236,58 @@ export class AREngine {
     }
     if (entry.material) {
       entry.material.map = null;
-      entry.material.color.setHex(0x0d0e12);
+      entry.material.color.setHex(0x0c130f);
       entry.material.needsUpdate = true;
     }
   }
 
   async _handleTargetFound(entry) {
-    const { artwork } = entry;
+    if (this.videoguideOpen) return;
 
-    // Pause any previously active artwork so only one station plays at once
+    const { artwork } = entry;
+    const mode = resolvePlaybackMode(artwork, this.catalog, this.playbackModeOverride);
+
+    if (mode === 'videoguide') {
+      const now = Date.now();
+      if (
+        this.lastVideoguideArtworkId === artwork.id &&
+        now - this.lastVideoguideCloseAt < VIDEOGUIDE_COOLDOWN_MS
+      ) {
+        return;
+      }
+      // Pause any active AR plane video before opening fullscreen videoguide
+      if (this.activeArtworkId) {
+        const prev = this.entries.get(this.activeArtworkId);
+        if (prev?.video && !prev.video.paused) prev.video.pause();
+        if (prev?.mesh) prev.mesh.visible = false;
+        this.activeArtworkId = null;
+      }
+      entry.mesh.visible = false;
+      this.videoguideOpen = true;
+      this.lastVideoguideArtworkId = artwork.id;
+      this.callbacks.onVideoguideTrigger?.(artwork);
+      return;
+    }
+
+    // Spatial AR Mode
     if (this.activeArtworkId && this.activeArtworkId !== artwork.id) {
       const prev = this.entries.get(this.activeArtworkId);
       if (prev?.video && !prev.video.paused) {
         prev.video.pause();
       }
+      if (prev?.mesh) prev.mesh.visible = false;
     }
 
     this.activeArtworkId = artwork.id;
+    entry.mesh.visible = true;
     this._ensureVideoAttached(entry);
 
-    // Sync mute preference
     entry.video.muted = !this.userWantsSound;
 
     this.callbacks.onTargetFound?.(artwork, {
       muted: entry.video.muted,
       autoplay: artwork.playback?.autoplay !== false,
+      mode: 'ar',
     });
 
     if (artwork.playback?.autoplay === false) {
@@ -264,6 +300,11 @@ export class AREngine {
 
   _handleTargetLost(entry) {
     const { artwork } = entry;
+    if (this.lastVideoguideArtworkId === artwork.id && !this.videoguideOpen) {
+      this.lastVideoguideArtworkId = null;
+    }
+
+    entry.mesh.visible = false;
     const behavior = artwork.playback?.onTargetLost || 'pause';
 
     if (entry.video) {
@@ -272,7 +313,7 @@ export class AREngine {
         try {
           entry.video.currentTime = 0;
         } catch {
-          // ignore if metadata not yet loaded
+          // ignore
         }
       } else if (behavior !== 'keep') {
         entry.video.pause();
@@ -283,6 +324,16 @@ export class AREngine {
       this.activeArtworkId = null;
       this.callbacks.onTargetLost?.(artwork);
     }
+  }
+
+  resumeFromVideoguide() {
+    this.videoguideOpen = false;
+    this.lastVideoguideCloseAt = Date.now();
+    setTimeout(() => {
+      if (!this.videoguideOpen) {
+        this.lastVideoguideArtworkId = null;
+      }
+    }, VIDEOGUIDE_COOLDOWN_MS + 300);
   }
 
   async _safePlay(entry) {
@@ -297,7 +348,6 @@ export class AREngine {
         artwork,
       });
     } catch (err) {
-      // iOS Safari frequently blocks unmuted autoplay -> fall back to muted autoplay cleanly
       if (!video.muted) {
         video.muted = true;
         this.userWantsSound = false;
@@ -311,7 +361,7 @@ export class AREngine {
           });
           return;
         } catch {
-          // Low Power Mode or strict policy blocked even muted play
+          // Low Power Mode blocked muted autoplay
         }
       }
       this.callbacks.onPlaybackBlocked?.(artwork, err);
@@ -371,11 +421,9 @@ export class AREngine {
     }
   }
 
-  /**
-   * Stops MindAR tracking, releases camera tracks, disposes WebGL resources and video buffers.
-   */
   stop() {
     this.isRunning = false;
+    this.videoguideOpen = false;
     this.activeArtworkId = null;
 
     if (this.renderer) {
@@ -395,7 +443,6 @@ export class AREngine {
       this.mindarThree = null;
     }
 
-    // Explicitly stop any MediaStream camera tracks attached inside container
     this.container.querySelectorAll('video').forEach((camVideo) => {
       const stream = camVideo.srcObject;
       if (stream && typeof stream.getTracks === 'function') {

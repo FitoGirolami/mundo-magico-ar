@@ -2,12 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>MindAR 3-Target Recognition Harness · Mundo Mágico AR</title>
+  <title>MindAR Multi-Collection Recognition Harness · Mundo Mágico AR</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0d0e12; color: #f3f1eb; padding: 24px; }
-    pre { background: #161820; padding: 16px; border-radius: 10px; border: 1px solid #2a2d3a; overflow-x: auto; }
+    body { font-family: system-ui, sans-serif; background: #0b110e; color: #f5f2eb; padding: 24px; }
+    pre { background: #121c16; padding: 16px; border-radius: 10px; border: 1px solid #28382e; overflow-x: auto; }
     .pass { color: #6fd19c; font-weight: 700; }
-    .fail { color: #e27878; font-weight: 700; }
+    .fail { color: #e47d7d; font-weight: 700; }
   </style>
   <script type="importmap">
     {
@@ -18,8 +18,8 @@
   </script>
 </head>
 <body>
-  <h1>MindAR 1.2.5 · Verificación de reconocimiento multi-obra</h1>
-  <p id="status">Ejecutando pruebas de detección contra <code>assets/targets/targets.mind</code>…</p>
+  <h1 id="heading">MindAR 1.2.5 · Verificación de reconocimiento por colección</h1>
+  <p id="status">Cargando colección y archivo <code>.mind</code>…</p>
   <pre id="output">Inicializando…</pre>
 
   <script type="module">
@@ -43,12 +43,10 @@
       canvas.width = frameW;
       canvas.height = frameH;
       const ctx = canvas.getContext('2d');
-      // Dark museum wall backdrop
       ctx.fillStyle = '#18181c';
       ctx.fillRect(0, 0, frameW, frameH);
       if (img) {
-        // Fit artwork at ~72% of camera frame to simulate a visitor holding a phone in front of it
-        const scale = Math.min((frameW * 0.72) / img.naturalWidth, (frameH * 0.72) / img.naturalHeight);
+        const scale = Math.min((frameW * 0.78) / img.naturalWidth, (frameH * 0.78) / img.naturalHeight);
         const dw = Math.round(img.naturalWidth * scale);
         const dh = Math.round(img.naturalHeight * scale);
         const dx = Math.round((frameW - dw) / 2);
@@ -59,8 +57,25 @@
     }
 
     async function run() {
+      const regRes = await fetch('../data/collections.json', { cache: 'no-cache' });
+      const registry = await regRes.json();
+      const requested = new URLSearchParams(window.location.search).get('collection');
+      const colEntry =
+        registry.collections.find((c) => c.id === requested) ||
+        registry.collections.find((c) => c.id === registry.defaultCollection) ||
+        registry.collections[0];
+
+      const catRes = await fetch(`../${colEntry.catalogPath}`, { cache: 'no-cache' });
+      const catalog = await catRes.json();
+      const mindUrl = `../${catalog.tracking.mindFile}`;
+
+      document.getElementById('heading').textContent =
+        `MindAR 1.2.5 · ${colEntry.name.es} (${catalog.artworks.length} marcadores)`;
+
       const report = {
-        mindFile: '../assets/targets/targets.mind',
+        collectionId: colEntry.id,
+        mindFile: catalog.tracking.mindFile,
+        expectedTargets: catalog.artworks.length,
         dimensions: [],
         tests: [],
         allPassed: false,
@@ -76,15 +91,17 @@
         missTolerance: 1,
       });
 
-      const { dimensions } = await controller.addImageTargets('../assets/targets/targets.mind');
+      const { dimensions } = await controller.addImageTargets(mindUrl);
       report.dimensions = dimensions;
 
-      const cases = [
-        { name: 'Obra 01 (Portal Tungurahua)', imgUrl: '../assets/images/obra-01-portal-tungurahua.jpg', expectedIndex: 0 },
-        { name: 'Obra 02 (Jardín Luciérnagas)', imgUrl: '../assets/images/obra-02-jardin-luciernagas.jpg', expectedIndex: 1 },
-        { name: 'Obra 03 (Cascada Espejos)', imgUrl: '../assets/images/obra-03-cascada-espejos.jpg', expectedIndex: 2 },
-        { name: 'Fondo vacío (sin obra)', imgUrl: null, expectedIndex: -1 },
-      ];
+      const cases = catalog.artworks
+        .sort((a, b) => a.targetIndex - b.targetIndex)
+        .map((art) => ({
+          name: `${String(art.targetIndex).padStart(2, '0')} · ${art.title.es}`,
+          imgUrl: `../${art.targetImage}`,
+          expectedIndex: art.targetIndex,
+        }));
+      cases.push({ name: 'Fondo vacío (sin marcador)', imgUrl: null, expectedIndex: -1 });
 
       for (const tc of cases) {
         const img = tc.imgUrl ? await loadImg(tc.imgUrl) : null;
@@ -114,9 +131,9 @@
         });
       }
 
-      report.allPassed = report.dimensions.length === 3 && report.tests.every((t) => t.pass);
+      report.allPassed = report.dimensions.length === catalog.artworks.length && report.tests.every((t) => t.pass);
       statusEl.innerHTML = report.allPassed
-        ? '<span class="pass">PASS — Los 3 objetivos del archivo .mind fueron reconocidos con pose 3D válida y 0 falsos positivos.</span>'
+        ? `<span class="pass">PASS — Los ${catalog.artworks.length} marcadores de ${colEntry.name.es} fueron reconocidos con pose 3D válida y 0 falsos positivos.</span>`
         : '<span class="fail">FAIL — Revisa los resultados debajo.</span>';
       outputEl.textContent = JSON.stringify(report, null, 2);
       window.__TRACKING_REPORT__ = report;

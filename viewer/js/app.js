@@ -1,6 +1,5 @@
 /**
- * Mundo Mágico AR — Viewer Application Controller
- * Coordinates catalog loading, bilingual i18n, AR Engine, subtitles, HUD, and error recovery.
+ * Mundo Mágico AR — Viewer Application Controller (Multi-Collection + Dual Playback Modes)
  */
 
 import { loadCatalog, getActiveArtworks, resolveRootAsset } from './catalog.js';
@@ -12,14 +11,20 @@ import { AccessibleGallery } from './accessibility.js';
 const dom = {
   arStage: document.getElementById('ar-stage'),
   welcomeScreen: document.getElementById('welcome-screen'),
+  collectionSelect: document.getElementById('collection-select'),
+  collectionHeading: document.getElementById('collection-heading'),
+  modeBtns: document.querySelectorAll('[data-playback-mode]'),
   catalogSummary: document.getElementById('catalog-summary'),
   catalogSummaryText: document.getElementById('catalog-summary-text'),
   btnStartAr: document.getElementById('btn-start-ar'),
   btnOpenAccessible: document.getElementById('btn-open-accessible'),
+  demoLink: document.getElementById('link-demo-markers'),
   langBtns: document.querySelectorAll('.lang-btn'),
 
   arHud: document.getElementById('ar-hud'),
   hudStatusDot: document.getElementById('hud-status-dot'),
+  hudCollectionTitle: document.getElementById('hud-collection-title'),
+  hudModeToggle: document.getElementById('hud-mode-toggle'),
   hudLangToggle: document.getElementById('hud-lang-toggle'),
   hudAccessibleBtn: document.getElementById('hud-accessible-btn'),
   hudExitBtn: document.getElementById('hud-exit-btn'),
@@ -47,6 +52,15 @@ const dom = {
 
   btnCc: document.getElementById('btn-cc'),
   btnInfo: document.getElementById('btn-info'),
+
+  // Fullscreen Videoguide Overlay (Playback Mode 2)
+  vgOverlay: document.getElementById('videoguide-overlay'),
+  vgTitle: document.getElementById('vg-title'),
+  vgRoom: document.getElementById('vg-room'),
+  vgVideo: document.getElementById('vg-video'),
+  vgSoundBtn: document.getElementById('vg-sound-btn'),
+  vgInfoBtn: document.getElementById('vg-info-btn'),
+  vgCloseBtn: document.getElementById('vg-close-btn'),
 
   infoSheet: document.getElementById('info-sheet'),
   infoSheetRoom: document.getElementById('info-sheet-room'),
@@ -76,9 +90,12 @@ const dom = {
 
 const state = {
   lang: detectInitialLanguage('es'),
+  registry: null,
+  collectionId: null,
   catalog: null,
   artworks: [],
   isStudioPreview: false,
+  playbackMode: 'ar', // 'ar' | 'videoguide'
   arEngine: null,
   currentArtwork: null,
   subtitlesEnabled: true,
@@ -99,6 +116,51 @@ const accessibleGallery = new AccessibleGallery({
   creditsEl: dom.accessibleCredits,
 });
 
+function setPlaybackMode(mode) {
+  state.playbackMode = mode === 'videoguide' ? 'videoguide' : 'ar';
+  dom.modeBtns.forEach((btn) => {
+    const active = btn.dataset.playbackMode === state.playbackMode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  if (dom.hudModeToggle) {
+    dom.hudModeToggle.textContent = state.playbackMode === 'ar' ? 'AR' : 'VG';
+    dom.hudModeToggle.title = t(state.lang, state.playbackMode === 'ar' ? 'modeAr' : 'modeVideoguide');
+  }
+  state.arEngine?.setPlaybackModeOverride(state.playbackMode);
+}
+
+function populateCollectionSelector() {
+  if (!dom.collectionSelect || !state.registry?.collections) return;
+  dom.collectionSelect.innerHTML = '';
+  state.registry.collections
+    .filter((c) => c.status === 'published' || c.id === state.collectionId)
+    .forEach((col) => {
+      const opt = document.createElement('option');
+      opt.value = col.id;
+      opt.textContent = localizedText(col.name, state.lang);
+      if (col.id === state.collectionId) opt.selected = true;
+      dom.collectionSelect.appendChild(opt);
+    });
+}
+
+function updateCollectionBranding() {
+  if (!state.catalog) return;
+  const colName =
+    localizedText(state.catalog.collection?.name, state.lang) ||
+    state.catalog.project?.name ||
+    'Mundo Mágico AR';
+  if (dom.collectionHeading) {
+    dom.collectionHeading.textContent = colName;
+  }
+  if (dom.hudCollectionTitle) {
+    dom.hudCollectionTitle.textContent = colName;
+  }
+  if (dom.demoLink && state.collectionId) {
+    dom.demoLink.href = `../demo/?collection=${encodeURIComponent(state.collectionId)}`;
+  }
+}
+
 function setLanguage(lang) {
   state.lang = lang === 'en' ? 'en' : 'es';
   localStorage.setItem('mmar_lang', state.lang);
@@ -111,6 +173,8 @@ function setLanguage(lang) {
   });
   dom.hudLangToggle.textContent = state.lang.toUpperCase();
 
+  populateCollectionSelector();
+  updateCollectionBranding();
   updateCatalogBadge();
   updatePlaybackControls();
   accessibleGallery.setLanguage(state.lang);
@@ -120,6 +184,10 @@ function setLanguage(lang) {
     loadArtworkSubtitles(state.currentArtwork);
     if (!dom.infoSheet.classList.contains('is-hidden')) {
       populateInfoSheet(state.currentArtwork);
+    }
+    if (!dom.vgOverlay.classList.contains('is-hidden')) {
+      dom.vgTitle.textContent = localizedText(state.currentArtwork.title, state.lang);
+      dom.vgRoom.textContent = localizedText(state.currentArtwork.room, state.lang);
     }
   }
 }
@@ -132,20 +200,17 @@ function updateCatalogBadge() {
 }
 
 function updatePlaybackControls() {
-  // Sound button
   dom.iconSoundOff.classList.toggle('is-hidden', !state.isMuted);
   dom.iconSoundOn.classList.toggle('is-hidden', state.isMuted);
   dom.btnSoundLabel.textContent = t(state.lang, state.isMuted ? 'unmute' : 'mute');
   dom.btnSound.classList.toggle('is-active', !state.isMuted);
   dom.btnSound.setAttribute('aria-pressed', String(!state.isMuted));
 
-  // Play/Pause button
   dom.iconPause.classList.toggle('is-hidden', !state.isPlaying);
   dom.iconPlay.classList.toggle('is-hidden', state.isPlaying);
   dom.btnPlayPauseLabel.textContent = t(state.lang, state.isPlaying ? 'pause' : 'play');
   dom.btnPlayPause.setAttribute('aria-pressed', String(state.isPlaying));
 
-  // Subtitles toggle
   dom.btnCc.classList.toggle('is-active', state.subtitlesEnabled);
   dom.btnCc.setAttribute('aria-pressed', String(state.subtitlesEnabled));
 }
@@ -172,6 +237,74 @@ async function loadArtworkSubtitles(artwork) {
     await subtitleManager.loadTrack(resolveRootAsset(vttPath));
   } else {
     subtitleManager.hide();
+  }
+}
+
+/* ---------- Videoguide Fullscreen Overlay (Playback Mode 2) ---------- */
+async function openVideoguideOverlay(artwork) {
+  state.currentArtwork = artwork;
+  dom.scanGuide.classList.add('is-hidden');
+  dom.recognizedBanner.classList.add('is-hidden');
+  dom.hudDock.classList.add('is-hidden');
+  dom.hudStatusDot.classList.add('is-locked');
+
+  dom.vgTitle.textContent = localizedText(artwork.title, state.lang);
+  dom.vgRoom.textContent = localizedText(artwork.room, state.lang);
+  dom.vgVideo.pause();
+  dom.vgVideo.innerHTML = '';
+  dom.vgVideo.poster = resolveRootAsset(artwork.targetImage);
+  dom.vgVideo.src = resolveRootAsset(artwork.video);
+  dom.vgVideo.loop = artwork.playback?.loop === true;
+
+  if (artwork.subtitles?.es) {
+    const tr = document.createElement('track');
+    tr.kind = 'subtitles';
+    tr.label = 'Español';
+    tr.srclang = 'es';
+    tr.src = resolveRootAsset(artwork.subtitles.es);
+    if (state.lang === 'es') tr.default = true;
+    dom.vgVideo.appendChild(tr);
+  }
+  if (artwork.subtitles?.en) {
+    const tr = document.createElement('track');
+    tr.kind = 'subtitles';
+    tr.label = 'English';
+    tr.srclang = 'en';
+    tr.src = resolveRootAsset(artwork.subtitles.en);
+    if (state.lang === 'en') tr.default = true;
+    dom.vgVideo.appendChild(tr);
+  }
+
+  dom.vgOverlay.classList.remove('is-hidden');
+
+  // Try playing with sound if user already unlocked; otherwise fall back to muted autoplay cleanly
+  dom.vgVideo.muted = !state.arEngine?.userWantsSound;
+  dom.vgSoundBtn.classList.toggle('is-hidden', !dom.vgVideo.muted);
+
+  try {
+    await dom.vgVideo.play();
+  } catch {
+    dom.vgVideo.muted = true;
+    dom.vgSoundBtn.classList.remove('is-hidden');
+    try {
+      await dom.vgVideo.play();
+    } catch {
+      // User can tap native video play button
+    }
+  }
+}
+
+function closeVideoguideOverlay() {
+  dom.vgVideo.pause();
+  dom.vgVideo.removeAttribute('src');
+  dom.vgVideo.load();
+  dom.vgOverlay.classList.add('is-hidden');
+  dom.vgSoundBtn.classList.add('is-hidden');
+  dom.hudStatusDot.classList.remove('is-locked');
+  state.currentArtwork = null;
+  if (state.arEngine?.isRunning) {
+    dom.scanGuide.classList.remove('is-hidden');
+    state.arEngine.resumeFromVideoguide();
   }
 }
 
@@ -232,7 +365,11 @@ async function startARExperience() {
     container: dom.arStage,
     catalog: state.catalog,
     artworks: state.artworks,
+    playbackModeOverride: state.playbackMode,
     callbacks: {
+      onVideoguideTrigger: (artwork) => {
+        openVideoguideOverlay(artwork);
+      },
       onTargetFound: (artwork, { muted }) => {
         state.currentArtwork = artwork;
         state.isMuted = muted;
@@ -293,6 +430,13 @@ async function startARExperience() {
 }
 
 function stopARExperience(showWelcome = true) {
+  if (!dom.vgOverlay.classList.contains('is-hidden')) {
+    dom.vgVideo.pause();
+    dom.vgVideo.removeAttribute('src');
+    dom.vgVideo.load();
+    dom.vgOverlay.classList.add('is-hidden');
+  }
+
   if (state.arEngine) {
     state.arEngine.stop();
     state.arEngine = null;
@@ -315,8 +459,37 @@ function stopARExperience(showWelcome = true) {
   }
 }
 
+async function switchCollection(collectionId) {
+  dom.btnStartAr.disabled = true;
+  dom.catalogSummary.classList.remove('is-ready');
+  dom.catalogSummaryText.textContent = t(state.lang, 'loadingCatalog');
+
+  try {
+    const loaded = await loadCatalog(collectionId);
+    state.catalog = loaded.catalog;
+    state.collectionId = loaded.collectionId;
+    state.registry = loaded.registry || state.registry;
+    state.isStudioPreview = loaded.isStudioPreview;
+    state.artworks = getActiveArtworks(state.catalog, state.isStudioPreview);
+
+    const urlMode = new URLSearchParams(window.location.search).get('playback');
+    const defaultMode = urlMode || state.catalog.collection?.defaultPlaybackMode || 'ar';
+    setPlaybackMode(defaultMode);
+
+    accessibleGallery.setArtworks(state.artworks);
+    accessibleGallery.setLanguage(state.lang);
+
+    populateCollectionSelector();
+    updateCollectionBranding();
+    updateCatalogBadge();
+    dom.btnStartAr.disabled = state.artworks.length === 0;
+  } catch (err) {
+    console.error('[Mundo Mágico AR] Catalog error:', err);
+    showError('errCatalogTitle', 'errCatalogMsg', 'errCatalogHint');
+  }
+}
+
 function wireEvents() {
-  // Language controls
   dom.langBtns.forEach((btn) => {
     btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
   });
@@ -324,11 +497,42 @@ function wireEvents() {
     setLanguage(state.lang === 'es' ? 'en' : 'es');
   });
 
-  // Start & Exit AR
+  dom.collectionSelect?.addEventListener('change', (e) => {
+    const nextId = e.target.value;
+    const url = new URL(window.location.href);
+    url.searchParams.set('collection', nextId);
+    url.searchParams.delete('preview');
+    window.history.replaceState({}, '', url);
+    switchCollection(nextId);
+  });
+
+  dom.modeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => setPlaybackMode(btn.dataset.playbackMode));
+  });
+
+  dom.hudModeToggle?.addEventListener('click', () => {
+    const next = state.playbackMode === 'ar' ? 'videoguide' : 'ar';
+    setPlaybackMode(next);
+  });
+
   dom.btnStartAr.addEventListener('click', () => startARExperience());
   dom.hudExitBtn.addEventListener('click', () => stopARExperience(true));
 
-  // Playback & HUD controls
+  // Videoguide controls
+  dom.vgCloseBtn?.addEventListener('click', () => closeVideoguideOverlay());
+  dom.vgSoundBtn?.addEventListener('click', () => {
+    dom.vgVideo.muted = false;
+    if (state.arEngine) state.arEngine.userWantsSound = true;
+    dom.vgSoundBtn.classList.add('is-hidden');
+    dom.vgVideo.play().catch(() => {});
+  });
+  dom.vgInfoBtn?.addEventListener('click', () => {
+    if (!state.currentArtwork) return;
+    populateInfoSheet(state.currentArtwork);
+    dom.infoSheet.classList.remove('is-hidden');
+  });
+
+  // AR Dock controls
   dom.btnSound.addEventListener('click', async () => {
     if (!state.arEngine) return;
     const isNowMuted = await state.arEngine.toggleMute();
@@ -353,7 +557,6 @@ function wireEvents() {
     updatePlaybackControls();
   });
 
-  // Curatorial Info Sheet
   dom.btnInfo.addEventListener('click', () => {
     if (!state.currentArtwork) return;
     populateInfoSheet(state.currentArtwork);
@@ -367,11 +570,13 @@ function wireEvents() {
   dom.btnInfoAccessible.addEventListener('click', () => {
     const id = state.currentArtwork?.id || null;
     dom.infoSheet.classList.add('is-hidden');
+    if (!dom.vgOverlay.classList.contains('is-hidden')) {
+      dom.vgVideo.pause();
+    }
     state.arEngine?.pauseActiveForBackground();
     accessibleGallery.open(id);
   });
 
-  // Accessible Mode Modal
   dom.btnOpenAccessible.addEventListener('click', () => {
     const queryObra = new URLSearchParams(window.location.search).get('obra');
     accessibleGallery.open(queryObra);
@@ -384,7 +589,6 @@ function wireEvents() {
     el.addEventListener('click', () => accessibleGallery.close());
   });
 
-  // Error modal actions
   dom.errorRetryBtn.addEventListener('click', () => startARExperience());
   dom.errorAccessibleBtn.addEventListener('click', () => {
     hideError();
@@ -396,10 +600,12 @@ function wireEvents() {
     dom.welcomeScreen.classList.remove('is-hidden');
   });
 
-  // Pause video when switching apps / locking phone; clean up camera on page unload
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       state.arEngine?.pauseActiveForBackground();
+      if (!dom.vgOverlay.classList.contains('is-hidden')) {
+        dom.vgVideo.pause();
+      }
     }
   });
   window.addEventListener('pagehide', () => {
@@ -410,27 +616,11 @@ function wireEvents() {
 async function init() {
   setLanguage(state.lang);
   wireEvents();
+  await switchCollection(null);
 
-  try {
-    const { catalog, isStudioPreview } = await loadCatalog();
-    state.catalog = catalog;
-    state.isStudioPreview = isStudioPreview;
-    state.artworks = getActiveArtworks(catalog, isStudioPreview);
-
-    accessibleGallery.setArtworks(state.artworks);
-    accessibleGallery.setLanguage(state.lang);
-
-    updateCatalogBadge();
-    dom.btnStartAr.disabled = state.artworks.length === 0;
-
-    // Deep link ?mode=accessible opens the accessible gallery immediately
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('mode') === 'accessible') {
-      accessibleGallery.open(params.get('obra'));
-    }
-  } catch (err) {
-    console.error('[Mundo Mágico AR] Catalog error:', err);
-    showError('errCatalogTitle', 'errCatalogMsg', 'errCatalogHint');
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') === 'accessible') {
+    accessibleGallery.open(params.get('obra'));
   }
 }
 
