@@ -1,0 +1,35 @@
+{
+  "dependencies": [
+    {
+      "name": "mind-ar",
+      "version": "1.2.5",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/",
+      "files": [
+        "vendor/mind-ar/mindar-image.prod.js",
+        "vendor/mind-ar/mindar-image-three.prod.js",
+        "vendor/mind-ar/controller-mGt1s8dJ.js",
+        "vendor/mind-ar/ui-fBadYuor.js"
+      ]
+    },
+    {
+      "name": "three",
+      "version": "0.160.0",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/three@0.160.0/",
+      "files": [
+        "vendor/three/three.module.js",
+        "vendor/three/addons/renderers/CSS3DRenderer.js"
+      ]
+    },
+    {
+      "name": "qrcode-generator",
+      "version": "1.4.4",
+      "license": "MIT",
+      "source": "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js",
+      "files": [
+        "vendor/qrcode-generator/qrcode.js"
+      ]
+    }
+  ]
+}

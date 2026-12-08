@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>MindAR 3-Target Recognition Harness · Mundo Mágico AR</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0d0e12; color: #f3f1eb; padding: 24px; }
+    pre { background: #161820; padding: 16px; border-radius: 10px; border: 1px solid #2a2d3a; overflow-x: auto; }
+    .pass { color: #6fd19c; font-weight: 700; }
+    .fail { color: #e27878; font-weight: 700; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "mindar-image": "../vendor/mind-ar/mindar-image.prod.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <h1>MindAR 1.2.5 · Verificación de reconocimiento multi-obra</h1>
+  <p id="status">Ejecutando pruebas de detección contra <code>assets/targets/targets.mind</code>…</p>
+  <pre id="output">Inicializando…</pre>
+
+  <script type="module">
+    import { Controller } from 'mindar-image';
+
+    const statusEl = document.getElementById('status');
+    const outputEl = document.getElementById('output');
+
+    function loadImg(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed to load ' + url));
+        img.src = url;
+      });
+    }
+
+    function makeSimulatedCameraFrame(img, frameW = 640, frameH = 480) {
+      const canvas = document.createElement('canvas');
+      canvas.width = frameW;
+      canvas.height = frameH;
+      const ctx = canvas.getContext('2d');
+      // Dark museum wall backdrop
+      ctx.fillStyle = '#18181c';
+      ctx.fillRect(0, 0, frameW, frameH);
+      if (img) {
+        // Fit artwork at ~72% of camera frame to simulate a visitor holding a phone in front of it
+        const scale = Math.min((frameW * 0.72) / img.naturalWidth, (frameH * 0.72) / img.naturalHeight);
+        const dw = Math.round(img.naturalWidth * scale);
+        const dh = Math.round(img.naturalHeight * scale);
+        const dx = Math.round((frameW - dw) / 2);
+        const dy = Math.round((frameH - dh) / 2);
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+      return canvas;
+    }
+
+    async function run() {
+      const report = {
+        mindFile: '../assets/targets/targets.mind',
+        dimensions: [],
+        tests: [],
+        allPassed: false,
+      };
+
+      const controller = new Controller({
+        inputWidth: 640,
+        inputHeight: 480,
+        maxTrack: 1,
+        filterMinCF: 0.0005,
+        filterBeta: 500,
+        warmupTolerance: 1,
+        missTolerance: 1,
+      });
+
+      const { dimensions } = await controller.addImageTargets('../assets/targets/targets.mind');
+      report.dimensions = dimensions;
+
+      const cases = [
+        { name: 'Obra 01 (Portal Tungurahua)', imgUrl: '../assets/images/obra-01-portal-tungurahua.jpg', expectedIndex: 0 },
+        { name: 'Obra 02 (Jardín Luciérnagas)', imgUrl: '../assets/images/obra-02-jardin-luciernagas.jpg', expectedIndex: 1 },
+        { name: 'Obra 03 (Cascada Espejos)', imgUrl: '../assets/images/obra-03-cascada-espejos.jpg', expectedIndex: 2 },
+        { name: 'Fondo vacío (sin obra)', imgUrl: null, expectedIndex: -1 },
+      ];
+
+      for (const tc of cases) {
+        const img = tc.imgUrl ? await loadImg(tc.imgUrl) : null;
+        const frame = makeSimulatedCameraFrame(img, 640, 480);
+        const { featurePoints } = await controller.detect(frame);
+
+        let matchedIndex = -1;
+        let hasValidPose = false;
+
+        for (let i = 0; i < dimensions.length; i++) {
+          const res = await controller.match(featurePoints, i);
+          if (res && res.modelViewTransform) {
+            matchedIndex = i;
+            hasValidPose = true;
+            break;
+          }
+        }
+
+        const pass = matchedIndex === tc.expectedIndex && (tc.expectedIndex === -1 || hasValidPose);
+        report.tests.push({
+          name: tc.name,
+          expectedIndex: tc.expectedIndex,
+          matchedIndex,
+          featurePointsCount: featurePoints?.length || 0,
+          hasValidPose,
+          pass,
+        });
+      }
+
+      report.allPassed = report.dimensions.length === 3 && report.tests.every((t) => t.pass);
+      statusEl.innerHTML = report.allPassed
+        ? '<span class="pass">PASS — Los 3 objetivos del archivo .mind fueron reconocidos con pose 3D válida y 0 falsos positivos.</span>'
+        : '<span class="fail">FAIL — Revisa los resultados debajo.</span>';
+      outputEl.textContent = JSON.stringify(report, null, 2);
+      window.__TRACKING_REPORT__ = report;
+    }
+
+    run().catch((err) => {
+      statusEl.innerHTML = `<span class="fail">ERROR: ${err.message}</span>`;
+      outputEl.textContent = err.stack || String(err);
+      window.__TRACKING_REPORT__ = { error: err.message, allPassed: false };
+    });
+  </script>
+</body>
+</html>

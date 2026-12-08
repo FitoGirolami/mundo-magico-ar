@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0c10" />
+  <title>AR Studio · Mundo Mágico AR</title>
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "mindar-image": "../vendor/mind-ar/mindar-image.prod.js"
+      }
+    }
+  </script>
+  <script src="../vendor/qrcode-generator/qrcode.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="../" class="brand">
+        <span class="brand-dot"></span>
+        <span>Mundo Mágico <em>AR Studio</em></span>
+      </a>
+      <span class="env-pill">Editor local · Sin credenciales</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="btn-test-viewer" class="btn btn-ghost" title="Guarda borrador local y abre el visor">
+        Probar en AR Viewer
+      </button>
+      <button type="button" id="btn-compile-mind" class="btn btn-accent">
+        Compilar .mind
+      </button>
+      <button type="button" id="btn-export-json" class="btn btn-primary">
+        Exportar catalog.json
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar: Artwork Catalog List -->
+    <aside class="sidebar" aria-label="Lista de obras">
+      <div class="sidebar-head">
+        <h2>Obras (<span id="artwork-count">0</span>)</h2>
+        <button type="button" id="btn-add-artwork" class="btn btn-sm btn-primary">+ Nueva</button>
+      </div>
+      <p class="sidebar-hint">
+        El orden define el <code>targetIndex</code> exacto dentro del archivo <code>.mind</code> compilado.
+      </p>
+      <ul id="artwork-list" class="artwork-list"></ul>
+
+      <div class="sidebar-footer">
+        <label class="btn btn-ghost btn-block file-btn">
+          Importar catalog.json
+          <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+        </label>
+        <button type="button" id="btn-reset-default" class="btn btn-ghost btn-block btn-sm">
+          Restaurar catálogo base
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Live Spatial Overlay Preview + Compiler Status -->
+    <main class="stage-column">
+      <section class="panel preview-panel">
+        <div class="panel-head">
+          <div>
+            <h3>Previsualización espacial de superposición</h3>
+            <p class="panel-sub" id="preview-meta">Relación de aspecto — · Índice —</p>
+          </div>
+          <div class="preview-toolbar">
+            <label class="toggle-chip">
+              <input type="checkbox" id="toggle-grid" checked />
+              <span>Guía de encuadre</span>
+            </label>
+            <button type="button" id="btn-preview-play" class="btn btn-sm btn-ghost">Reproducir / Pausar</button>
+            <button type="button" id="btn-reset-transform" class="btn btn-sm btn-ghost">Centrar</button>
+          </div>
+        </div>
+
+        <div class="preview-viewport" id="preview-viewport">
+          <div class="preview-board" id="preview-board">
+            <img id="preview-target-img" class="preview-target-img" alt="Imagen objetivo" />
+            <div class="preview-video-layer" id="preview-video-layer">
+              <video
+                id="preview-video"
+                muted
+                loop
+                playsinline
+                crossorigin="anonymous"
+              ></video>
+            </div>
+            <div class="preview-grid" id="preview-grid" aria-hidden="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Compiler & QR Row -->
+      <div class="tools-row">
+        <section class="panel compiler-panel">
+          <div class="panel-head">
+            <div>
+              <h3>Compilador .mind integrado</h3>
+              <p class="panel-sub">MindAR 1.2.5 · Procesamiento local en navegador</p>
+            </div>
+            <span id="compiler-badge" class="status-badge">Listo</span>
+          </div>
+          <div class="progress-track">
+            <div id="compile-progress-bar" class="progress-bar" style="width: 0%"></div>
+          </div>
+          <p id="compile-status-text" class="compile-status">
+            Compila todas las obras en orden exacto (índice 0..N-1) para generar <code>assets/targets/targets.mind</code>.
+          </p>
+          <div class="compiler-actions">
+            <button type="button" id="btn-compile-mind-2" class="btn btn-accent btn-sm">
+              Compilar y descargar targets.mind
+            </button>
+            <span id="compile-size-label" class="muted-meta"></span>
+          </div>
+        </section>
+
+        <section class="panel qr-panel">
+          <div class="panel-head">
+            <div>
+              <h3>Código QR de acceso</h3>
+              <p class="panel-sub">Listo para ficha de pared en museo</p>
+            </div>
+          </div>
+          <div class="qr-layout">
+            <div id="qr-preview" class="qr-box" aria-label="Vista previa QR"></div>
+            <div class="qr-controls">
+              <label class="field">
+                <span>URL base del visor publicado (HTTPS)</span>
+                <input type="url" id="qr-base-url" placeholder="https://usuario.github.io/mundo-magico-ar/viewer/" />
+              </label>
+              <label class="field-inline">
+                <input type="checkbox" id="qr-deep-link" checked />
+                <span>Incluir enlace a la obra seleccionada</span>
+              </label>
+              <div class="qr-btns">
+                <button type="button" id="btn-download-qr-png" class="btn btn-sm btn-primary">Descargar PNG</button>
+                <button type="button" id="btn-download-qr-svg" class="btn btn-sm btn-ghost">Descargar SVG</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Right Inspector: Complete Artwork Metadata, Assets, Transforms & Playback -->
+    <aside class="inspector" aria-label="Inspector de experiencia">
+      <div class="inspector-tabs" role="tablist">
+        <button type="button" class="tab-btn is-active" data-tab="general">General y medios</button>
+        <button type="button" class="tab-btn" data-tab="transform">Transformación</button>
+        <button type="button" class="tab-btn" data-tab="curatorial">Curaduría ES/EN</button>
+      </div>
+
+      <form id="artwork-form" class="inspector-form" autocomplete="off">
+        <!-- TAB 1: General & Media -->
+        <div class="tab-pane is-active" data-pane="general">
+          <div class="field-row">
+            <label class="field">
+              <span>ID único</span>
+              <input type="text" name="id" required pattern="[a-z0-9\-_]+" />
+            </label>
+            <label class="field field-sm">
+              <span>Índice .mind</span>
+              <input type="number" name="targetIndex" readonly />
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Estado de publicación</span>
+              <select name="status">
+                <option value="published">Publicado (visible en Viewer)</option>
+                <option value="draft">Borrador</option>
+                <option value="archived">Archivado</option>
+              </select>
+            </label>
+            <label class="field field-sm">
+              <span>Aspecto</span>
+              <input type="text" name="aspectRatioLabel" placeholder="4:3" />
+            </label>
+          </div>
+
+          <fieldset class="fieldset">
+            <legend>Imagen objetivo (JPG / PNG)</legend>
+            <label class="field">
+              <span>Ruta en repositorio</span>
+              <input type="text" name="targetImage" placeholder="assets/images/obra-01.jpg" />
+            </label>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Cargar imagen local (JPG/PNG)
+              <input type="file" id="input-image-file" accept="image/jpeg,image/png" hidden />
+            </label>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>Video aumentado (MP4 H.264 / AAC)</legend>
+            <label class="field">
+              <span>Ruta en repositorio</span>
+              <input type="text" name="video" placeholder="assets/videos/obra-01.mp4" />
+            </label>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Cargar video local (MP4)
+              <input type="file" id="input-video-file" accept="video/mp4" hidden />
+            </label>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>Reproducción y pérdida de objetivo</legend>
+            <label class="field-inline">
+              <input type="checkbox" name="autoplay" />
+              <span>Reproducción automática al reconocer</span>
+            </label>
+            <label class="field-inline">
+              <input type="checkbox" name="loop" />
+              <span>Reproducir en bucle (loop)</span>
+            </label>
+            <label class="field-inline">
+              <input type="checkbox" name="startMuted" />
+              <span>Iniciar silenciado (recomendado iOS Safari)</span>
+            </label>
+            <label class="field">
+              <span>Al perder el objetivo</span>
+              <select name="onTargetLost">
+                <option value="pause">Pausar (recomendado)</option>
+                <option value="reset">Reiniciar al inicio y pausar</option>
+                <option value="keep">Mantener estado</option>
+              </select>
+            </label>
+          </fieldset>
+
+          <div class="danger-zone">
+            <button type="button" id="btn-move-up" class="btn btn-sm btn-ghost">↑ Subir índice</button>
+            <button type="button" id="btn-move-down" class="btn btn-sm btn-ghost">↓ Bajar índice</button>
+            <button type="button" id="btn-delete-artwork" class="btn btn-sm btn-danger">Eliminar obra</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Spatial Transforms -->
+        <div class="tab-pane" data-pane="transform">
+          <fieldset class="fieldset">
+            <legend>Escala relativa al lienzo</legend>
+            <label class="range-field">
+              <span>Escala X <strong data-val="scaleX">1.00</strong></span>
+              <input type="range" name="scaleX" min="0.2" max="2.0" step="0.01" />
+            </label>
+            <label class="range-field">
+              <span>Escala Y <strong data-val="scaleY">1.00</strong></span>
+              <input type="range" name="scaleY" min="0.2" max="2.0" step="0.01" />
+            </label>
+            <label class="field-inline">
+              <input type="checkbox" id="lock-scale" checked />
+              <span>Mantener proporción uniforme (X = Y)</span>
+            </label>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>Posición espacial (unidades MindAR)</legend>
+            <label class="range-field">
+              <span>Posición X <strong data-val="posX">0.00</strong></span>
+              <input type="range" name="posX" min="-0.6" max="0.6" step="0.01" />
+            </label>
+            <label class="range-field">
+              <span>Posición Y <strong data-val="posY">0.00</strong></span>
+              <input type="range" name="posY" min="-0.6" max="0.6" step="0.01" />
+            </label>
+            <label class="range-field">
+              <span>Profundidad Z <strong data-val="posZ">0.005</strong></span>
+              <input type="range" name="posZ" min="-0.2" max="0.4" step="0.005" />
+            </label>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend>Rotación (grados) y Opacidad</legend>
+            <label class="range-field">
+              <span>Rotación X <strong data-val="rotX">0°</strong></span>
+              <input type="range" name="rotX" min="-45" max="45" step="1" />
+            </label>
+            <label class="range-field">
+              <span>Rotación Y <strong data-val="rotY">0°</strong></span>
+              <input type="range" name="rotY" min="-45" max="45" step="1" />
+            </label>
+            <label class="range-field">
+              <span>Rotación Z <strong data-val="rotZ">0°</strong></span>
+              <input type="range" name="rotZ" min="-180" max="180" step="1" />
+            </label>
+            <label class="range-field">
+              <span>Opacidad <strong data-val="opacity">1.00</strong></span>
+              <input type="range" name="opacity" min="0.1" max="1.0" step="0.02" />
+            </label>
+          </fieldset>
+        </div>
+
+        <!-- TAB 3: Curatorial Texts ES / EN -->
+        <div class="tab-pane" data-pane="curatorial">
+          <label class="field">
+            <span>Título (Español)</span>
+            <input type="text" name="titleEs" required />
+          </label>
+          <label class="field">
+            <span>Title (English)</span>
+            <input type="text" name="titleEn" required />
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Autoría / Artista</span>
+              <input type="text" name="author" />
+            </label>
+            <label class="field field-sm">
+              <span>Año</span>
+              <input type="text" name="year" />
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Sala (ES)</span>
+              <input type="text" name="roomEs" />
+            </label>
+            <label class="field">
+              <span>Gallery (EN)</span>
+              <input type="text" name="roomEn" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Descripción curatorial (ES)</span>
+            <textarea name="descEs" rows="3"></textarea>
+          </label>
+          <label class="field">
+            <span>Curatorial description (EN)</span>
+            <textarea name="descEn" rows="3"></textarea>
+          </label>
+
+          <label class="field">
+            <span>Créditos (ES)</span>
+            <input type="text" name="creditsEs" />
+          </label>
+          <label class="field">
+            <span>Credits (EN)</span>
+            <input type="text" name="creditsEn" />
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Subtítulos ES (.vtt)</span>
+              <input type="text" name="subEs" placeholder="assets/subtitles/obra-es.vtt" />
+            </label>
+            <label class="field">
+              <span>Subtitles EN (.vtt)</span>
+              <input type="text" name="subEn" placeholder="assets/subtitles/obra-en.vtt" />
+            </label>
+          </div>
+        </div>
+      </form>
+    </aside>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="studio-toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/studio-app.js"></script>
+</body>
+</html>

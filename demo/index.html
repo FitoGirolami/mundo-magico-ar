@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <title>Demo de Imágenes Objetivo · Mundo Mágico AR</title>
+  <script src="../vendor/qrcode-generator/qrcode.js"></script>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #121318;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-accent: rgba(214, 184, 124, 0.42);
+      --accent: #d6b87c;
+      --accent-strong: #ebd19a;
+      --text: #f4f2ec;
+      --muted: #aba79d;
+      --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% 0%, rgba(214, 184, 124, 0.1), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      padding: 28px 20px 56px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-link {
+      text-decoration: none;
+      color: var(--text);
+      font-family: var(--serif);
+      font-size: 1.2rem;
+    }
+    .brand-link em { color: var(--accent); font-style: italic; }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      text-decoration: none;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--border-accent); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+      border-color: transparent;
+      color: #13110d;
+    }
+
+    /* Hero + QR Card */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: center;
+      padding: 24px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    h1 {
+      margin: 8px 0 10px;
+      font-family: var(--serif);
+      font-size: clamp(1.6rem, 3.6vw, 2.25rem);
+      font-weight: 500;
+    }
+
+    .lead {
+      margin: 0 0 14px;
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 600px;
+      font-size: 0.94rem;
+    }
+
+    .steps-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+    .step-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(214, 184, 124, 0.1);
+      border: 1px solid rgba(214, 184, 124, 0.28);
+    }
+
+    .qr-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 16px;
+      background: #fff;
+      color: #111;
+      width: 210px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    #viewer-qr {
+      width: 164px;
+      height: 164px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #viewer-qr svg { width: 100%; height: 100%; }
+
+    .qr-caption {
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .qr-url {
+      font-size: 0.68rem;
+      color: #555;
+      word-break: break-all;
+    }
+
+    /* Artwork Cards */
+    .targets-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+
+    .artwork-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .artwork-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .artwork-header h2 {
+      margin: 4px 0 0;
+      font-family: var(--serif);
+      font-size: 1.3rem;
+      font-weight: 500;
+    }
+
+    .artwork-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .artwork-stage {
+      background: #060608;
+      padding: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .artwork-stage img {
+      max-width: 100%;
+      max-height: 76vh;
+      width: auto;
+      height: auto;
+      display: block;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Fullscreen Lightbox for Clean Phone Scanning on Monitor */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #050507;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.is-open { display: flex; }
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 86vh;
+      object-fit: contain;
+    }
+    .lightbox-bar {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+    }
+
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; }
+      .qr-card { margin: 0 auto; }
+    }
+
+    /* Print Stylesheet: one high-resolution artwork per page for physical testing */
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .no-print { display: none !important; }
+      .hero {
+        border: 1px solid #ccc;
+        background: #fff;
+        color: #000;
+        page-break-after: always;
+      }
+      .lead, .eyebrow { color: #333; }
+      .artwork-card {
+        border: 0;
+        background: #fff;
+        page-break-after: always;
+        break-after: page;
+      }
+      .artwork-card:last-child { page-break-after: auto; }
+      .artwork-header { border-bottom: 1px solid #ddd; color: #000; padding: 8px 0 12px; }
+      .artwork-stage { background: #fff; padding: 12px 0; }
+      .artwork-stage img {
+        max-height: 22cm;
+        max-width: 100%;
+        box-shadow: none;
+        border: 1px solid #ddd;
+      }
+      body.print-single .hero,
+      body.print-single .artwork-card { display: none !important; }
+      body.print-single .artwork-card.is-print-target {
+        display: block !important;
+        page-break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar no-print">
+      <a class="brand-link" href="../">Mundo Mágico <em>AR</em> · Demo de Prueba</a>
+      <nav class="nav-actions">
+        <a class="btn btn-primary" href="../viewer/">Abrir AR Viewer</a>
+        <a class="btn" href="../studio/">AR Studio</a>
+        <button type="button" id="btn-print-all" class="btn">Imprimir las 3 obras</button>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Museo de Arte La Aldea Mágica · Estación de prueba móvil</span>
+        <h1>Imágenes objetivo en alta resolución</h1>
+        <p class="lead">
+          Escanea el código QR con tu teléfono Android o iPhone para abrir el visor público de realidad aumentada, y luego apunta la cámara hacia cualquiera de las tres obras en esta pantalla o imprímelas en papel.
+        </p>
+        <div class="steps-inline no-print">
+          <span class="step-chip">1. Escanea el QR con tu teléfono</span>
+          <span class="step-chip">2. Presiona «Comenzar experiencia»</span>
+          <span class="step-chip">3. Apunta hacia las obras 01, 02 y 03</span>
+        </div>
+      </div>
+
+      <div class="qr-card">
+        <div id="viewer-qr" aria-label="Código QR del AR Viewer"></div>
+        <div class="qr-caption">Abrir AR Viewer</div>
+        <div id="viewer-qr-url" class="qr-url"></div>
+        <button type="button" id="btn-download-qr" class="btn no-print" style="color:#111;border-color:#ccc;width:100%;">
+          Descargar QR (PNG)
+        </button>
+      </div>
+    </section>
+
+    <main id="targets-grid" class="targets-grid"></main>
+  </div>
+
+  <!-- Fullscreen Monitor Scan Lightbox -->
+  <div id="lightbox" class="lightbox no-print" role="dialog" aria-modal="true">
+    <div class="lightbox-bar">
+      <button type="button" id="lightbox-close" class="btn btn-primary">Cerrar pantalla completa (ESC)</button>
+    </div>
+    <img id="lightbox-img" alt="Obra en pantalla completa" />
+  </div>
+
+  <script type="module">
+    const viewerUrl = new URL('../viewer/', window.location.href).href;
+    document.getElementById('viewer-qr-url').textContent = viewerUrl;
+
+    function renderQr() {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(viewerUrl);
+      qr.make();
+      document.getElementById('viewer-qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true });
+    }
+
+    function downloadQrPng() {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(viewerUrl);
+      qr.make();
+      const count = qr.getModuleCount();
+      const size = 640;
+      const pad = 56;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size + 90;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const cell = (size - pad * 2) / count;
+      ctx.fillStyle = '#111114';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(Math.round(pad + c * cell), Math.round(pad + r * cell), Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+      ctx.font = '600 24px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Mundo Mágico AR · Visor Público', size / 2, size + 24);
+      ctx.fillStyle = '#555';
+      ctx.font = '500 15px sans-serif';
+      ctx.fillText('Escanea para abrir la experiencia en tu navegador', size / 2, size + 56);
+
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = 'mundo-magico-ar-viewer-qr.png';
+      a.click();
+    }
+
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    function openLightbox(src, alt) {
+      lightboxImg.src = src;
+      lightboxImg.alt = alt;
+      lightbox.classList.add('is-open');
+    }
+    function closeLightbox() {
+      lightbox.classList.remove('is-open');
+    }
+
+    document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+    document.getElementById('btn-download-qr').addEventListener('click', downloadQrPng);
+    document.getElementById('btn-print-all').addEventListener('click', () => {
+      document.body.classList.remove('print-single');
+      window.print();
+    });
+
+    async function loadTargets() {
+      renderQr();
+      const res = await fetch(new URL('../data/catalog.json', window.location.href).href, { cache: 'no-cache' });
+      const catalog = await res.json();
+      const grid = document.getElementById('targets-grid');
+
+      catalog.artworks.forEach((art, idx) => {
+        const imgUrl = new URL(`../${art.targetImage}`, window.location.href).href;
+        const card = document.createElement('article');
+        card.className = 'artwork-card';
+
+        card.innerHTML = `
+          <div class="artwork-header">
+            <div>
+              <span class="eyebrow">Obra ${String(idx + 1).padStart(2, '0')} · Índice .mind: ${art.targetIndex} · Formato ${art.aspectRatioLabel}</span>
+              <h2>${art.title.es} <span style="color:#8b877d;font-size:0.85em;">/ ${art.title.en}</span></h2>
+            </div>
+            <div class="artwork-actions no-print">
+              <button type="button" class="btn btn-fullscreen">Pantalla completa</button>
+              <a class="btn" href="${imgUrl}" download="${art.id}.jpg">Descargar JPG</a>
+              <button type="button" class="btn btn-print-one">Imprimir esta obra</button>
+            </div>
+          </div>
+          <div class="artwork-stage">
+            <img src="${imgUrl}" alt="${art.title.es}" />
+          </div>
+        `;
+
+        card.querySelector('.btn-fullscreen').addEventListener('click', () => openLightbox(imgUrl, art.title.es));
+        card.querySelector('.btn-print-one').addEventListener('click', () => {
+          document.querySelectorAll('.artwork-card').forEach((c) => c.classList.remove('is-print-target'));
+          card.classList.add('is-print-target');
+          document.body.classList.add('print-single');
+          window.print();
+          setTimeout(() => {
+            document.body.classList.remove('print-single');
+            card.classList.remove('is-print-target');
+          }, 500);
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    loadTargets();
+  </script>
+</body>
+</html>
