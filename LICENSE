@@ -1,47 +1,43 @@
-# Licencias y Derechos de Autor — Mundo Mágico AR
+# Licencia Propietaria, Derechos de Autor y Atribuciones de Terceros — Mundo Mágico AR
 
-Este repositorio distingue claramente entre el **código fuente de la plataforma** (software abierto) y los **contenidos artísticos, visuales y audiovisuales originales** (todos los derechos reservados).
-
----
-
-## 1. Licencia del código fuente (MIT License)
-
-Aplica exclusivamente al código fuente de software (`/viewer/`, `/studio/`, `/demo/`, `/tests/`, `/data/` esquemas y scripts de despliegue).
-
-Copyright (c) 2026 Mundo Mágico AR — Museo de Arte La Aldea Mágica
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+**Mundo Mágico AR**
+Tecnología desarrollada por **La Casa del Duende®** (https://lacasadelduende.art)
+© 2026 **Fito Girolami y Catalina Lucz-Ligeti**. Todos los derechos reservados.
 
 ---
 
-## 2. Derechos de las obras artísticas y audiovisuales (Todos los derechos reservados)
+## 1. Licencia propietaria para nuevas versiones (v2.0 en adelante)
 
-Las obras artísticas, fotografías, ilustraciones, guiones, narraciones, videos, identidad visual y marcas de **La Casa del Duende** y del **Museo de Arte La Aldea Mágica** (incluyendo los recursos alojados en `/assets/collections/la-aldea-magica-videoguia/` y `/assets/brand/`) son obra original de:
+A partir de las versiones posteriores al punto de restauración `v1.0-piloto-mit` (commit `85c749c`), todos los derechos sobre el software propio de **Mundo Mágico AR**, su arquitectura, adaptación, estabilización, integración tecnológica, interfaces y diseños originales quedan **estrictamente reservados** por **Fito Girolami y Catalina Lucz-Ligeti / La Casa del Duende®**.
 
-**© Fito Girolami y Catalina Lucz-Ligeti — Todos los derechos reservados.**
+En particular, quedan protegidos bajo derechos reservados:
+- Desarrollos tecnológicos propios, integración WebAR, algoritmos de estabilización, gestión de reproducción y código fuente/compilado propio.
+- Interfaces visuales, experiencia de usuario y diseños originales.
+- Imágenes, fotografías, ilustraciones y marcadores gráficos originales.
+- Videos, animaciones y capas audiovisuales.
+- Guiones, textos curatoriales, narraciones y pistas de audio.
+- Identidad visual, signos distintivos y marcas (**La Casa del Duende®**, **Museo de Arte La Aldea Mágica**, **Mundo Mágico AR**).
+- Catálogos JSON estructurados y recursos originales de reconocimiento visual (`.mind` compilados a partir de obras originales).
 
-Queda prohibida la reproducción, redistribución, modificación o uso comercial de las imágenes, videos, audios y marcas artísticas sin autorización expresa por escrito de sus autores.
+El acceso público a la aplicación web autoriza únicamente su **visualización y uso personal no comercial** por parte de los visitantes. No se autoriza la copia, reproducción, redistribución, modificación, ingeniería inversa con fines de reutilización, explotación comercial ni uso en proyectos de terceros sin autorización previa y por escrito de los titulares, sin perjuicio de las excepciones legales aplicables.
 
 ---
 
-## 3. Dependencias de terceros autoalojadas (`/vendor/`, MIT License)
+## 2. Continuidad de permisos sobre versiones anteriores (v1.0-piloto-mit)
 
-- `mind-ar` v1.2.5 (Copyright (c) 2020 hiukim) — MIT License
-- `three` v0.160.0 (Copyright (c) 2010–2024 three.js authors) — MIT License
-- `qrcode-generator` v1.4.4 (Copyright (c) 2009 Kazuhiko Arase) — MIT License
+La presente transición a licencia propietaria **no revoca ni altera** los permisos previamente concedidos bajo la licencia MIT sobre el código fuente publicado en las versiones anteriores hasta el punto de restauración `v1.0-piloto-mit` (commit `85c749c`), los cuales continúan rigiéndose exclusivamente para dichas versiones previas por los términos de la licencia MIT. Los contenidos artísticos y audiovisuales originales nunca han estado bajo licencia MIT y conservan en todo momento todos sus derechos reservados.
+
+---
+
+## 3. Bibliotecas y tecnologías de terceros (MIT License)
+
+**Mundo Mágico AR** integra y adapta bibliotecas de código abierto creadas por terceros, las cuales **no son creación de La Casa del Duende®** y conservan íntegramente sus respectivos derechos de autor y licencias:
+
+1. **MindAR (`mind-ar` v1.2.5)** — Copyright (c) 2020 hiukim — **MIT License**
+   - Función: motor base de detección y seguimiento de imágenes en navegador.
+   - Licencia íntegra: `vendor/mind-ar/LICENSE`
+2. **Three.js (`three` v0.160.0)** — Copyright (c) 2010–2024 three.js authors — **MIT License**
+   - Función: biblioteca de renderizado WebGL 3D.
+   - Licencia íntegra: `vendor/three/LICENSE`
+3. **qrcode-generator (`v1.4.4`, uso exclusivo en herramientas internas)** — Copyright (c) 2009 Kazuhiko Arase — **MIT License**
+   - Función: generación local de códigos QR en AR Studio (no incluido en el despliegue público `/ar/`).
