@@ -13,7 +13,7 @@
     "location": "Baños de Agua Santa, Ecuador",
     "defaultLanguage": "es",
     "supportedLanguages": ["es", "en"],
-    "defaultPlaybackMode": "ar"
+    "defaultPlaybackMode": "videoguide"
   },
   "tracking": {
     "mindFile": "assets/collections/la-aldea-magica-videoguia/targets/targets.mind",

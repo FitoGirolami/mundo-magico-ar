@@ -53,15 +53,20 @@ html, body {
   inset: 0;
 }
 
-/* ---------- Shared Video / Videoguide Overlay ---------- */
+/* ---------- Shared Video / Trigger-Decoupled Fixed Overlay ---------- */
 .vg-overlay {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
   z-index: 25;
   background: #060a08;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
+  overflow: hidden;
 }
 
 /* Keep the shared video element mounted offscreen when used as a Three.js VideoTexture */
@@ -70,6 +75,7 @@ html, body {
   position: fixed;
   width: 1px;
   height: 1px;
+  padding: 0;
   opacity: 0.001;
   pointer-events: none;
   z-index: -1;
@@ -79,9 +85,53 @@ html, body {
 .shared-video {
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
+  object-position: center center;
   display: block;
-  background: #000;
+  background: #060a08;
+}
+
+.vg-overlay.is-audio-only .shared-video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+.audio-ambient {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 132px;
+  height: 132px;
+}
+
+.audio-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 0 0 40px rgba(212, 175, 55, 0.16);
+  animation: audioPulse 2.8s ease-in-out infinite;
+}
+
+.audio-emblem {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 1px solid var(--border-gold);
+  background: #0f1813;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes audioPulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.42; }
+  50% { transform: scale(1.08); opacity: 0.9; }
 }
 
 /* ---------- Minimalist Entry Screen ---------- */

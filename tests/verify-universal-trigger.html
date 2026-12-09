@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Universal Trigger & Suspension Self-Test</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../vendor/three/three.module.js",
+        "three/addons/": "../vendor/three/addons/",
+        "mindar-image-three": "../vendor/mind-ar/mindar-image-three.prod.js",
+        "qr-decode": "../vendor/qr-decode/decode.js"
+      }
+    }
+  </script>
+  <script src="../vendor/qrcode-generator/qrcode.js"></script>
+</head>
+<body style="font-family:monospace;background:#0b110e;color:#f5f2eb;padding:20px;">
+  <h1>Universal Trigger &amp; Suspension Self-Test</h1>
+  <pre id="out">Running...</pre>
+  <div id="stage" style="display:none"></div>
+  <video id="vid" playsinline muted style="display:none"></video>
+  <script type="module">
+    import decodeQR from 'qr-decode';
+    import { resolvePlaybackMode, matchArtworkFromTrigger } from '../viewer/js/catalog.js';
+    import { AREngine } from '../viewer/js/ar-engine.js';
+
+    const out = document.getElementById('out');
+    const results = [];
+    const assert = (name, cond, detail = '') => {
+      results.push({ name, pass: Boolean(cond), detail });
+    };
+
+    try {
+      // 1. Load La Aldea Mágica catalog
+      const catalog = await (await fetch('../data/collections/la-aldea-magica-videoguia/catalog.json')).json();
+      const artworks = catalog.artworks;
+      assert('catalog_default_independent', catalog.collection.defaultPlaybackMode === 'videoguide', catalog.collection.defaultPlaybackMode);
+      assert('resolve_default_mode', resolvePlaybackMode(artworks[0], catalog, null) === 'videoguide');
+      assert('resolve_studio_ar_override', resolvePlaybackMode({ playback: { mode: 'ar' } }, catalog, null) === 'ar');
+
+      // 2. Real QR encode + paulmillr/qr decodeQR roundtrip
+      const payload = 'https://aldeamagica.art/ar/?obra=estacion-01-mision-vision';
+      const qr = window.qrcode(0, 'M');
+      qr.addData(payload);
+      qr.make();
+      const n = qr.getModuleCount();
+      const scale = 8, margin = 4;
+      const size = (n + margin * 2) * scale;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+        }
+      }
+      const imgData = ctx.getImageData(0, 0, size, size);
+      const decoded = decodeQR({ width: size, height: size, data: imgData.data });
+      assert('qr_decode_roundtrip', decoded === payload, decoded);
+
+      // 3. QR trigger matching
+      assert('match_qr_url_obra', matchArtworkFromTrigger(decoded, artworks)?.id === 'estacion-01-mision-vision');
+      assert('match_qr_url_target', matchArtworkFromTrigger('https://aldeamagica.art/ar/?target=9', artworks)?.id === 'estacion-09-cierre');
+      assert('match_qr_direct_id', matchArtworkFromTrigger('estacion-00-bienvenida', artworks)?.id === 'estacion-00-bienvenida');
+      assert('ignore_generic_entry_qr', matchArtworkFromTrigger('https://aldeamagica.art/ar/', artworks) === null);
+
+      // 4. AREngine suspension, detection lock, resume & anti-retrigger cooldown
+      let stopCalls = 0, startCalls = 0, resizeCalls = 0, animLoopVals = [];
+      const mockCtrl = {
+        processingVideo: true,
+        stopProcessVideo() { stopCalls++; this.processingVideo = false; },
+        processVideo() { startCalls++; this.processingVideo = true; },
+      };
+      const engine = new AREngine({
+        container: document.getElementById('stage'),
+        sharedVideo: document.getElementById('vid'),
+        catalog,
+        artworks,
+        callbacks: {},
+      });
+      engine.isRunning = true;
+      engine._cvLoopExited = true;
+      engine.renderer = {
+        setAnimationLoop(fn) { animLoopVals.push(fn); },
+        clear() {},
+      };
+      engine.mindarThree = {
+        controller: mockCtrl,
+        video: { paused: false, srcObject: {} },
+        anchors: [{ visible: true, group: { visible: true } }],
+        resize() { resizeCalls++; },
+      };
+
+      // Trigger station 0 via image
+      await engine._handleTargetFound(artworks[0], engine.mindarThree.anchors[0]);
+      assert('lock_active_on_trigger', engine.isDetectionLocked === true);
+      assert('mode_is_decoupled', engine.activeSession?.mode === 'videoguide');
+      assert('cv_suspended_during_playback', stopCalls === 1 && mockCtrl.processingVideo === false && engine.scannerSuspended === true);
+      assert('anchors_reset_on_suspend', engine.mindarThree.anchors[0].visible === false);
+
+      // Attempt to trigger station 1 while station 0 is playing -> MUST be blocked
+      await engine._handleTargetFound(artworks[1], engine.mindarThree.anchors[0]);
+      assert('other_marker_blocked_while_playing', engine.activeSession?.artwork?.id === 'estacion-00-bienvenida');
+
+      // Close station 0 -> stops video, unlocks, resumes CV immediately
+      engine._cvLoopExited = true;
+      engine.closeActivePlayback(false);
+      assert('unlocked_after_close', engine.isDetectionLocked === false && engine.activeSession === null);
+      assert('cv_resumed_after_close', startCalls === 1 && mockCtrl.processingVideo === true && engine.scannerSuspended === false && resizeCalls >= 1);
+
+      // Immediate re-trigger of SAME station 0 -> MUST be blocked by cooldown
+      await engine._handleTargetFound(artworks[0], engine.mindarThree.anchors[0]);
+      assert('same_marker_blocked_by_cooldown', engine.activeSession === null);
+
+      // Immediate trigger of DIFFERENT station 1 -> MUST succeed immediately (0ms)
+      await engine._handleTargetFound(artworks[1], engine.mindarThree.anchors[0]);
+      assert('different_marker_triggers_immediately', engine.activeSession?.artwork?.id === 'estacion-01-mision-vision');
+
+      // Clean up
+      engine.closeActivePlayback(true);
+    } catch (err) {
+      results.push({ name: 'unexpected_error', pass: false, detail: String(err?.stack || err) });
+    }
+
+    const allPass = results.every((r) => r.pass);
+    out.textContent = JSON.stringify({ allPass, passed: results.filter((r) => r.pass).length, total: results.length, results }, null, 2);
+  </script>
+</body>
+</html>

@@ -30,6 +30,17 @@
       "files": [
         "vendor/qrcode-generator/qrcode.js"
       ]
+    },
+    {
+      "name": "qr (paulmillr/qr)",
+      "version": "0.5.3",
+      "license": "MIT (dual Apache-2.0 OR MIT)",
+      "source": "https://cdn.jsdelivr.net/npm/qr@0.5.3/",
+      "files": [
+        "vendor/qr-decode/decode.js",
+        "vendor/qr-decode/index.js",
+        "vendor/qr-decode/LICENSE"
+      ]
     }
   ]
 }

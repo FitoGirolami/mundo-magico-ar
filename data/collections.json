@@ -14,7 +14,7 @@
       },
       "catalogPath": "data/collections/la-aldea-magica-videoguia/catalog.json",
       "coverImage": "assets/collections/la-aldea-magica-videoguia/images/00-audioguia-01.jpg",
-      "defaultPlaybackMode": "ar",
+      "defaultPlaybackMode": "videoguide",
       "artworkCount": 11,
       "status": "published",
       "featured": true

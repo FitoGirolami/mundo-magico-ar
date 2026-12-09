@@ -4,8 +4,11 @@ Production Public Build Pipeline: Mundo Mágico AR -> aldeamagica.art/ar/
 
 Generates a clean, self-contained, minified & reasonably obfuscated public runtime bundle:
 - Excludes AR Studio, demo gallery, tests, docs, source maps, master media, and unused libraries.
-- Keeps exact approved minimalist UX, stabilization, continuous playback, audio unlock, and 11 stations.
-- Preserves verbatim MIT license notices for MindAR 1.2.5 & Three.js 0.160.0.
+- Implements trigger-only decoupled playback by default for La Aldea Mágica (images & QR codes),
+  suspending visual recognition (MindAR CV + QR scanner + WebGL) during playback to save battery,
+  while keeping spatial 3D AR mode configurable exclusively from AR Studio.
+- Keeps exact approved minimalist UX, discreet La Casa del Duende® credit, and all 11 stations.
+- Preserves verbatim third-party open-source license notices (MindAR, Three.js, paulmillr/qr).
 - Produces zero source maps (.map).
 """
 
@@ -31,8 +34,6 @@ def obfuscate_and_minify_js(js: str) -> str:
     Lightweight, syntax-safe JS minifier & identifier mangler (zero external build deps).
     Preserves all string literals, ES module imports, and DOM/Three/MindAR API calls intact.
     """
-    # 1. Strip block comments /* ... */ (outside strings)
-    # Tokenize strings & comments safely
     out = []
     i = 0
     n = len(js)
@@ -58,7 +59,7 @@ def obfuscate_and_minify_js(js: str) -> str:
             end = js.find("*/", i + 2)
             i = n if end == -1 else end + 2
             continue
-        # Line comment (ensure not preceded by : like https://)
+        # Line comment
         if ch == "/" and i + 1 < n and js[i + 1] == "/":
             end = js.find("\n", i + 2)
             i = n if end == -1 else end
@@ -68,28 +69,47 @@ def obfuscate_and_minify_js(js: str) -> str:
 
     code = "".join(out)
 
-    # 2. Mangle internal private/helper identifiers safely (whole-word replacement outside strings)
+    # Mangle internal private/helper identifiers safely (whole-word replacement outside strings)
     mangle_map = {
         "AREngine": "_E0",
         "SILENT_UNLOCK_URI": "_U0",
         "CLOSE_COOLDOWN_MS": "_C0",
+        "QR_SCAN_INTERVAL_MS": "_Q0",
+        "QR_MAX_SCAN_DIM": "_Q1",
         "POS_DEADZONE": "_P0",
         "ROT_DEADZONE_RAD": "_R0",
         "SMOOTH_ALPHA": "_S0",
         "unlockMediaFromGesture": "_u1",
+        "unlockAudioContextOnly": "_u2",
+        "_initQrDetector": "_q1",
+        "_startQrLoop": "_q2",
+        "_stopQrLoop": "_q3",
+        "_scanQrFrame": "_q4",
+        "_isInCooldown": "_i1",
+        "_suspendScanner": "_z1",
+        "_resumeScanner": "_z2",
+        "_startCvLoopNow": "_z3",
         "_registerAnchor": "_r1",
         "_buildMeshForArtwork": "_b1",
         "_disposeActiveMesh": "_d1",
         "_updateStabilizedPose": "_p1",
         "_handleTargetFound": "_f1",
         "_handleTargetLost": "_l1",
+        "_triggerArtwork": "_g1",
+        "triggerDirectArtwork": "_g2",
         "_playWithSoundFallback": "_y1",
         "enableSoundFromTap": "_s1",
         "playFromTap": "_t1",
         "closeActivePlayback": "_c1",
+        "resumeCameraIfNeeded": "_k1",
         "resolvePlaybackMode": "_m1",
+        "matchArtworkFromTrigger": "_m2",
+        "isAudioOnlyArtwork": "_m3",
+        "activateCameraScanner": "_a1",
         "startExperience": "_x0",
         "showCameraError": "_e0",
+        "isDetectionLocked": "_dl",
+        "scannerSuspended": "_ss",
         "stabilizedGroup": "_sg",
         "recentlyClosed": "_rc",
         "activeSession": "_as",
@@ -104,18 +124,15 @@ def obfuscate_and_minify_js(js: str) -> str:
         "hasSnapped": "_hs",
     }
 
-    # Apply mangling only outside string literals
     parts = re.split(r"""('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)""", code)
     for idx in range(0, len(parts), 2):
         seg = parts[idx]
         for old, new in mangle_map.items():
             seg = re.sub(rf"\b{re.escape(old)}\b", new, seg)
-        # Collapse runs of whitespace safely (keep newlines around statements for ASI safety)
         lines = [ln.strip() for ln in seg.splitlines() if ln.strip()]
         parts[idx] = "\n".join(lines)
 
     bundled = "".join(parts)
-    # Compact blank lines & excessive spaces outside strings
     final_parts = re.split(r"""('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)""", bundled)
     for idx in range(0, len(final_parts), 2):
         seg = re.sub(r"[ \t]{2,}", " ", final_parts[idx])
@@ -130,12 +147,13 @@ def build():
 
     lib_dir = os.path.join(DST_AR, "lib")
     addons_dir = os.path.join(lib_dir, "addons", "renderers")
+    qr_dir = os.path.join(lib_dir, "qr")
     media_dir = os.path.join(DST_AR, "media")
     vid_dir = os.path.join(media_dir, "v")
-    for d in (lib_dir, addons_dir, media_dir, vid_dir):
+    for d in (lib_dir, addons_dir, qr_dir, media_dir, vid_dir):
         os.makedirs(d, exist_ok=True)
 
-    # 1. Copy ONLY exact required runtime third-party libraries (no compiler, no QR lib)
+    # 1. Copy ONLY exact required runtime third-party libraries (no compiler, no QR generator)
     shutil.copy2(os.path.join(SRC_REPO, "vendor/three/three.module.js"), os.path.join(lib_dir, "three.module.js"))
     shutil.copy2(
         os.path.join(SRC_REPO, "vendor/three/addons/renderers/CSS3DRenderer.js"),
@@ -143,10 +161,13 @@ def build():
     )
     for fn in ("mindar-image-three.prod.js", "controller-mGt1s8dJ.js", "ui-fBadYuor.js"):
         shutil.copy2(os.path.join(SRC_REPO, "vendor/mind-ar", fn), os.path.join(lib_dir, fn))
+    for fn in ("decode.js", "index.js"):
+        shutil.copy2(os.path.join(SRC_REPO, "vendor/qr-decode", fn), os.path.join(qr_dir, fn))
 
-    # 2. Verbatim THIRD_PARTY_NOTICES.txt (MIT compliance for MindAR & Three.js)
+    # 2. Verbatim THIRD_PARTY_NOTICES.txt (MIT / Apache-2.0 compliance for MindAR, Three.js, paulmillr/qr)
     mindar_lic = open(os.path.join(SRC_REPO, "vendor/mind-ar/LICENSE"), encoding="utf-8").read().strip()
     three_lic = open(os.path.join(SRC_REPO, "vendor/three/LICENSE"), encoding="utf-8").read().strip()
+    qr_lic = open(os.path.join(SRC_REPO, "vendor/qr-decode/LICENSE"), encoding="utf-8").read().strip()
     notices = (
         "THIRD-PARTY SOFTWARE NOTICES AND LICENSES\n"
         "=========================================\n"
@@ -161,7 +182,12 @@ def build():
         "-----------------------------------------------------------------------\n"
         "2. Three.js (three v0.160.0) — MIT License\n"
         "-----------------------------------------------------------------------\n"
-        f"{three_lic}\n"
+        f"{three_lic}\n\n"
+        "-----------------------------------------------------------------------\n"
+        "3. paulmillr/qr (qr v0.5.3) — Dual License: MIT OR Apache-2.0\n"
+        "   Copyright (c) 2023 Paul Miller (paulmillr.com)\n"
+        "-----------------------------------------------------------------------\n"
+        f"{qr_lic}\n"
     )
     with open(os.path.join(DST_AR, "THIRD_PARTY_NOTICES.txt"), "w", encoding="utf-8") as f:
         f.write(notices)
@@ -178,7 +204,7 @@ def build():
         src_vid = os.path.join(SRC_REPO, art["video"])
         dst_vid_rel = f"media/v/{idx:02d}.mp4"
         shutil.copy2(src_vid, os.path.join(DST_AR, dst_vid_rel))
-        prod_artworks.append({
+        entry = {
             "id": art["id"],
             "targetIndex": idx,
             "video": dst_vid_rel,
@@ -189,14 +215,21 @@ def build():
                 "mode": art.get("playback", {}).get("mode", "inherit"),
             },
             "status": art.get("status", "published"),
-        })
+        }
+        if art.get("qrCode"):
+            entry["qrCode"] = art["qrCode"]
+        if art.get("qrTriggers"):
+            entry["qrTriggers"] = art["qrTriggers"]
+        if art.get("mediaType"):
+            entry["mediaType"] = art["mediaType"]
+        prod_artworks.append(entry)
 
     prod_catalog = {
         "schemaVersion": "2.0.0",
         "collection": {
             "id": src_cat["collection"]["id"],
             "name": src_cat["collection"]["name"]["es"],
-            "defaultPlaybackMode": src_cat["collection"].get("defaultPlaybackMode", "ar"),
+            "defaultPlaybackMode": src_cat["collection"].get("defaultPlaybackMode", "videoguide"),
         },
         "tracking": {
             "mindFile": "media/targets.mind",
@@ -242,10 +275,12 @@ def build():
     ar_engine_src = open(os.path.join(SRC_REPO, "viewer/js/ar-engine.js"), encoding="utf-8").read()
     app_src = open(os.path.join(SRC_REPO, "viewer/js/app.js"), encoding="utf-8").read()
 
-    # Strip internal cross-file imports from ar-engine.js & app.js and combine into one module
-    ar_engine_clean = re.sub(r"import\s+\{[^}]*\}\s+from\s+['\"][^'\"]+['\"];?", "", ar_engine_src)
+    # Strip internal cross-file imports cleanly
+    ar_engine_clean = re.sub(r"import\s+\{[\s\S]*?\}\s+from\s+['\"][^'\"]+['\"];?", "", ar_engine_src)
+    ar_engine_clean = re.sub(r"import\s+\*\s+as\s+THREE\s+from\s+['\"]three['\"];?", "", ar_engine_clean)
+    ar_engine_clean = re.sub(r"import\s+decodeQR\s+from\s+['\"]qr-decode['\"];?", "", ar_engine_clean)
     ar_engine_clean = ar_engine_clean.replace("export class AREngine", "class AREngine")
-    app_clean = re.sub(r"import\s+\{[^}]*\}\s+from\s+['\"][^'\"]+['\"];?", "", app_src)
+    app_clean = re.sub(r"import\s+\{[\s\S]*?\}\s+from\s+['\"][^'\"]+['\"];?", "", app_src)
 
     helper_src = """
 function resolveRootAsset(p) {
@@ -254,10 +289,63 @@ function resolveRootAsset(p) {
   return new URL('./' + p.replace(/^\\/+/, ''), window.location.href).href;
 }
 function resolvePlaybackMode(art, cat, ov) {
-  if (ov === 'ar' || ov === 'videoguide') return ov;
-  const m = art?.playback?.mode;
-  if (m === 'ar' || m === 'videoguide') return m;
-  return cat?.collection?.defaultPlaybackMode === 'videoguide' ? 'videoguide' : 'ar';
+  const norm = (v) => {
+    if (v === 'ar') return 'ar';
+    if (v === 'videoguide' || v === 'independent' || v === 'trigger') return 'videoguide';
+    return null;
+  };
+  return norm(ov) || norm(art?.playback?.mode) || norm(cat?.collection?.defaultPlaybackMode) || 'videoguide';
+}
+function matchArtworkFromTrigger(rawValue, artworks) {
+  if (!rawValue || !Array.isArray(artworks) || !artworks.length) return null;
+  const trimmed = String(rawValue).trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  for (const art of artworks) {
+    if (art.id && art.id.toLowerCase() === lower) return art;
+    if (art.qrCode && String(art.qrCode).trim().toLowerCase() === lower) return art;
+    if (Array.isArray(art.qrTriggers)) {
+      for (const trig of art.qrTriggers) {
+        if (String(trig).trim().toLowerCase() === lower) return art;
+      }
+    }
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.href);
+    const idParam =
+      parsed.searchParams.get('obra') ||
+      parsed.searchParams.get('station') ||
+      parsed.searchParams.get('estacion') ||
+      parsed.searchParams.get('artwork');
+    if (idParam) {
+      const targetLower = idParam.trim().toLowerCase();
+      const byId = artworks.find((a) => a.id.toLowerCase() === targetLower);
+      if (byId) return byId;
+      if (/^\\d+$/.test(targetLower)) {
+        const idx = Number(targetLower);
+        const byIdx = artworks.find((a) => a.targetIndex === idx);
+        if (byIdx) return byIdx;
+      }
+    }
+    const targetParam = parsed.searchParams.get('target') ?? parsed.searchParams.get('index');
+    if (targetParam !== null && /^\\d+$/.test(targetParam.trim())) {
+      const idx = Number(targetParam.trim());
+      const byIdx = artworks.find((a) => a.targetIndex === idx);
+      if (byIdx) return byIdx;
+    }
+  } catch {}
+  const shortMatch = lower.match(/^(?:ar|mmar|obra|station|estacion|target)[:\\-_/](\\d+)$/);
+  if (shortMatch) {
+    const idx = Number(shortMatch[1]);
+    return artworks.find((a) => a.targetIndex === idx) || null;
+  }
+  return null;
+}
+function isAudioOnlyArtwork(art) {
+  if (!art) return false;
+  if (art.mediaType === 'audio') return true;
+  const m = String(art.audio || art.video || '').toLowerCase();
+  return /\\.(mp3|m4a|aac|ogg|wav|opus)(?:[?#].*)?$/.test(m);
 }
 async function loadCatalog() {
   const r = await fetch(resolveRootAsset('catalog.json'), { cache: 'no-cache' });
@@ -269,20 +357,17 @@ function getActiveArtworks(c) {
   return (c.artworks || []).filter((a) => a.status === 'published').sort((a, b) => a.targetIndex - b.targetIndex);
 }
 """
-    # Combine imports at top (Three + MindARThree)
-    ar_engine_body = re.sub(r"import\s+\*\s+as\s+THREE\s+from\s+['\"]three['\"];?", "", ar_engine_clean)
-    ar_engine_body = re.sub(r"import\s+\{\s*MindARThree\s*\}\s+from\s+['\"]mindar-image-three['\"];?", "", ar_engine_body)
 
     combined_js = (
         "import * as THREE from 'three';\n"
         "import { MindARThree } from 'mindar-image-three';\n"
+        "import decodeQR from 'qr-decode';\n"
         + helper_src
         + "\n"
-        + ar_engine_body
+        + ar_engine_clean
         + "\n"
         + app_clean
         + "\n"
-        # Anti-casual-extraction safeguard on media element (no UX impact)
         + "document.getElementById('shared-video')?.addEventListener('contextmenu', (e) => e.preventDefault());\n"
     )
     minified_js = obfuscate_and_minify_js(combined_js)
@@ -306,7 +391,7 @@ function getActiveArtworks(c) {
   <meta name="robots" content="noindex, nofollow, noarchive, noimageindex" />
   <meta name="author" content="Fito Girolami y Catalina Lucz-Ligeti · La Casa del Duende®" />
   <meta name="copyright" content="© 2026 Fito Girolami y Catalina Lucz-Ligeti. Todos los derechos reservados." />
-  <meta name="description" content="Mundo Mágico AR — Experiencia de realidad aumentada del Museo de Arte La Aldea Mágica. Tecnología desarrollada por La Casa del Duende®." />
+  <meta name="description" content="Mundo Mágico AR — Experiencia audiovisual y de realidad aumentada del Museo de Arte La Aldea Mágica. Tecnología desarrollada por La Casa del Duende®." />
   <link rel="canonical" href="https://aldeamagica.art/ar/" />
   <link rel="icon" type="image/png" sizes="48x48" href="./media/emblem.png" />
   <title>Mundo Mágico AR · Museo de Arte La Aldea Mágica</title>
@@ -321,7 +406,8 @@ function getActiveArtworks(c) {
       "imports": {
         "three": "./lib/three.module.js",
         "three/addons/": "./lib/addons/",
-        "mindar-image-three": "./lib/mindar-image-three.prod.js"
+        "mindar-image-three": "./lib/mindar-image-three.prod.js",
+        "qr-decode": "./lib/qr/decode.js"
       }
     }
   </script>
@@ -329,7 +415,11 @@ function getActiveArtworks(c) {
 <body>
   <div id="ar-stage" class="ar-stage" aria-hidden="true"></div>
 
-  <div id="videoguide-overlay" class="vg-overlay is-hidden" role="dialog" aria-modal="true" aria-label="Reproducción de video">
+  <div id="videoguide-overlay" class="vg-overlay is-hidden" role="dialog" aria-modal="true" aria-label="Reproducción de contenido">
+    <div id="audio-ambient" class="audio-ambient is-hidden" aria-hidden="true">
+      <div class="audio-ring"></div>
+      <img class="audio-emblem" src="./media/emblem.png" alt="" width="76" height="76" />
+    </div>
     <video
       id="shared-video"
       class="shared-video"
@@ -379,7 +469,7 @@ function getActiveArtworks(c) {
     <p class="scan-caption">Apunta hacia la imagen</p>
   </div>
 
-  <button type="button" id="btn-close-playback" class="btn-close-playback is-hidden" aria-label="Cerrar video y volver al escáner">
+  <button type="button" id="btn-close-playback" class="btn-close-playback is-hidden" aria-label="Cerrar contenido y volver al escáner">
     ✕
   </button>
 
@@ -454,7 +544,7 @@ function getActiveArtworks(c) {
 
     <h2>1. Titularidad y autoría</h2>
     <p>
-      <strong>Mundo Mágico AR</strong> es una experiencia de realidad aumentada y videoguía integrada oficialmente en el portal del <strong>Museo de Arte La Aldea Mágica</strong> (Baños de Agua Santa, Ecuador).
+      <strong>Mundo Mágico AR</strong> es una experiencia audiovisual y de realidad aumentada integrada oficialmente en el portal del <strong>Museo de Arte La Aldea Mágica</strong> (Baños de Agua Santa, Ecuador).
     </p>
     <p>
       Tecnología desarrollada por <a href="https://lacasadelduende.art" target="_blank" rel="noopener">La Casa del Duende®</a>.<br />
@@ -464,7 +554,7 @@ function getActiveArtworks(c) {
     <h2>2. Propiedad intelectual y derechos reservados</h2>
     <p>Se encuentran protegidos por derechos de autor y propiedad intelectual todos los desarrollos y contenidos propios de esta plataforma, incluyendo:</p>
     <ul>
-      <li>Desarrollos tecnológicos propios, integración WebAR, algoritmos de estabilización, gestión de reproducción y código propio.</li>
+      <li>Desarrollos tecnológicos propios, integración WebAR, escáner universal de marcadores y códigos QR, gestión de reproducción y código propio.</li>
       <li>Interfaces, diseño visual y experiencia de usuario originales.</li>
       <li>Imágenes, fotografías, esculturas, ilustraciones y marcadores gráficos originales.</li>
       <li>Videos, animaciones, guiones, narraciones y pistas de audio.</li>
@@ -482,7 +572,7 @@ function getActiveArtworks(c) {
 
     <h2>4. Privacidad y uso de cámara</h2>
     <p>
-      El reconocimiento de imágenes mediante la cámara del dispositivo se ejecuta exclusivamente de forma local en el navegador del visitante. No se graban, almacenan ni envían fotografías ni video de la cámara a servidores externos.
+      El reconocimiento de imágenes y códigos QR mediante la cámara del dispositivo se ejecuta exclusivamente de forma local en el navegador del visitante y se suspende durante la reproducción de cada contenido. No se graban, almacenan ni envían fotografías ni video de la cámara a servidores externos.
     </p>
 
     <h2>5. Tecnologías y bibliotecas de terceros</h2>
@@ -492,6 +582,7 @@ function getActiveArtworks(c) {
     <ul>
       <li><strong>MindAR</strong> (v1.2.5, © hiukim) — Licencia MIT.</li>
       <li><strong>Three.js</strong> (v0.160.0, © three.js authors) — Licencia MIT.</li>
+      <li><strong>paulmillr/qr</strong> (v0.5.3, © Paul Miller) — Licencia dual MIT / Apache-2.0.</li>
     </ul>
     <p>
       Los textos íntegros de dichas licencias están disponibles en <a href="./THIRD_PARTY_NOTICES.txt">THIRD_PARTY_NOTICES.txt</a>.
@@ -505,7 +596,6 @@ function getActiveArtworks(c) {
     with open(os.path.join(DST_AR, "aviso-legal.html"), "w", encoding="utf-8") as f:
         f.write(legal_html)
 
-    # Calculate build metrics
     total = 0
     count = 0
     for dp, _, fns in os.walk(DST_AR):

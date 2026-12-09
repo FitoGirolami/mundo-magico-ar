@@ -33,8 +33,8 @@
       <label class="mode-picker-wrap" title="Modo de reproducción predeterminado de esta colección">
         <span>Modo:</span>
         <select id="collection-playback-mode" class="collection-picker">
-          <option value="ar">Realidad aumentada</option>
-          <option value="videoguide">Videoguía (pantalla completa)</option>
+          <option value="videoguide">Independiente del marcador (disparador fijo)</option>
+          <option value="ar">Realidad aumentada espacial (anclada 3D)</option>
         </select>
       </label>
       <button type="button" id="btn-test-viewer" class="btn btn-ghost" title="Guarda borrador local y abre el visor">
@@ -224,9 +224,13 @@
               <span>Modo de esta estación</span>
               <select name="playbackMode">
                 <option value="inherit">Heredar modo de la colección</option>
-                <option value="ar">Realidad aumentada (anclado en 3D)</option>
-                <option value="videoguide">Videoguía (pantalla completa al reconocer)</option>
+                <option value="videoguide">Independiente del marcador (disparador fijo en pantalla)</option>
+                <option value="ar">Realidad aumentada espacial (anclada en 3D)</option>
               </select>
+            </label>
+            <label class="field">
+              <span>Código QR disparador opcional (URL o clave)</span>
+              <input type="text" name="qrCode" placeholder="https://aldeamagica.art/ar/?obra=estacion-00-bienvenida" />
             </label>
             <label class="field-inline">
               <input type="checkbox" name="autoplay" />

@@ -17,7 +17,8 @@
       "imports": {
         "three": "../vendor/three/three.module.js",
         "three/addons/": "../vendor/three/addons/",
-        "mindar-image-three": "../vendor/mind-ar/mindar-image-three.prod.js"
+        "mindar-image-three": "../vendor/mind-ar/mindar-image-three.prod.js",
+        "qr-decode": "../vendor/qr-decode/decode.js"
       }
     }
   </script>
@@ -27,7 +28,11 @@
   <div id="ar-stage" class="ar-stage" aria-hidden="true"></div>
 
   <!-- Single Shared Media Element (unlocked once on 'Comenzar' tap for iOS Safari & Android sound autoplay) -->
-  <div id="videoguide-overlay" class="vg-overlay is-hidden" role="dialog" aria-modal="true" aria-label="Reproducción de video">
+  <div id="videoguide-overlay" class="vg-overlay is-hidden" role="dialog" aria-modal="true" aria-label="Reproducción de contenido">
+    <div id="audio-ambient" class="audio-ambient is-hidden" aria-hidden="true">
+      <div class="audio-ring"></div>
+      <img class="audio-emblem" src="../assets/brand/favicon-lcd-48.png" alt="" width="76" height="76" />
+    </div>
     <video
       id="shared-video"
       class="shared-video"

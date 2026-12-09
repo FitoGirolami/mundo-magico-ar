@@ -1,14 +1,15 @@
 /**
- * Mundo Mágico AR — Ultra-Minimalist Public Visitor Controller
- * Flow: Comenzar -> Apunta hacia la imagen -> Auto-play with sound -> Close (✕) or End -> Scanner.
+ * Mundo Mágico AR — Ultra-Minimalist Universal Scanner & Visitor Controller
+ * Flow: Comenzar -> Apunta hacia la imagen (o QR) -> Auto-play decoupled with sound -> Close (✕) or End -> Scanner.
  */
 
-import { loadCatalog, getActiveArtworks } from './catalog.js';
+import { loadCatalog, getActiveArtworks, matchArtworkFromTrigger } from './catalog.js';
 import { AREngine } from './ar-engine.js';
 
 const dom = {
   arStage: document.getElementById('ar-stage'),
   vgOverlay: document.getElementById('videoguide-overlay'),
+  audioAmbient: document.getElementById('audio-ambient'),
   sharedVideo: document.getElementById('shared-video'),
 
   welcomeScreen: document.getElementById('welcome-screen'),
@@ -33,6 +34,8 @@ const state = {
   catalog: null,
   artworks: [],
   playbackOverride: null,
+  pendingTriggerArtwork: null,
+  pendingTriggerKey: '',
   arEngine: null,
 };
 
@@ -63,12 +66,29 @@ function showCameraError(err) {
   showError('Cámara no disponible', 'Verifica que ninguna otra aplicación esté usando la cámara e intenta nuevamente.');
 }
 
+async function activateCameraScanner() {
+  if (!state.arEngine || state.arEngine.isRunning) return;
+  dom.arLoading.classList.remove('is-hidden');
+  dom.scanGuide.classList.add('is-hidden');
+  try {
+    await state.arEngine.start();
+    dom.arLoading.classList.add('is-hidden');
+    if (!state.arEngine.activeSession) {
+      dom.scanGuide.classList.remove('is-hidden');
+    }
+  } catch (err) {
+    console.error('[Mundo Mágico AR] Camera/AR error:', err);
+    state.arEngine?.stop();
+    state.arEngine = null;
+    showCameraError(err);
+  }
+}
+
 async function startExperience() {
   if (!state.catalog || !state.artworks.length) return;
   hideError();
 
   dom.welcomeScreen.classList.add('is-hidden');
-  dom.arLoading.classList.remove('is-hidden');
   dom.scanGuide.classList.add('is-hidden');
 
   if (state.arEngine) {
@@ -82,7 +102,8 @@ async function startExperience() {
     artworks: state.artworks,
     playbackModeOverride: state.playbackOverride,
     callbacks: {
-      onPlaybackStart: (_artwork, mode) => {
+      onPlaybackStart: (_artwork, mode, meta = {}) => {
+        dom.arLoading.classList.add('is-hidden');
         dom.scanGuide.classList.add('is-hidden');
         dom.btnClosePlayback.classList.remove('is-hidden');
         dom.btnEnableSound.classList.add('is-hidden');
@@ -90,8 +111,12 @@ async function startExperience() {
 
         if (mode === 'videoguide') {
           dom.vgOverlay.classList.remove('is-hidden');
+          dom.vgOverlay.classList.toggle('is-audio-only', Boolean(meta.audioOnly));
+          dom.audioAmbient?.classList.toggle('is-hidden', !meta.audioOnly);
         } else {
           dom.vgOverlay.classList.add('is-hidden');
+          dom.vgOverlay.classList.remove('is-audio-only');
+          dom.audioAmbient?.classList.add('is-hidden');
         }
       },
       onPlaying: ({ muted }) => {
@@ -108,29 +133,49 @@ async function startExperience() {
       },
       onPlaybackStop: () => {
         dom.vgOverlay.classList.add('is-hidden');
+        dom.vgOverlay.classList.remove('is-audio-only');
+        dom.audioAmbient?.classList.add('is-hidden');
         dom.btnClosePlayback.classList.add('is-hidden');
         dom.btnEnableSound.classList.add('is-hidden');
         dom.btnTapPlay.classList.add('is-hidden');
-        if (state.arEngine?.isRunning) {
-          dom.scanGuide.classList.remove('is-hidden');
+
+        if (state.arEngine) {
+          if (state.arEngine.isRunning) {
+            dom.scanGuide.classList.remove('is-hidden');
+          } else {
+            // Arrived via direct QR deep-link -> start universal camera scanner immediately upon close/end
+            activateCameraScanner();
+          }
         }
       },
     },
   });
 
+  // If visitor opened a station directly via a QR code URL (?obra= / ?station= / ?target=),
+  // play the station directly inside this user tap so unmuted sound works immediately with zero CV overhead.
+  if (state.pendingTriggerArtwork) {
+    state.arEngine.unlockAudioContextOnly();
+    const artwork = state.pendingTriggerArtwork;
+    const key = state.pendingTriggerKey;
+    state.pendingTriggerArtwork = null;
+    state.pendingTriggerKey = '';
+
+    try {
+      const cleanUrl = new URL(window.location.href);
+      ['obra', 'station', 'estacion', 'artwork', 'target', 'index'].forEach((k) => cleanUrl.searchParams.delete(k));
+      window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    } catch {
+      // ignore history API restriction
+    }
+
+    await state.arEngine.triggerDirectArtwork(artwork, key);
+    return;
+  }
+
   // Unlock unmuted audio & shared video element synchronously inside this user tap
   state.arEngine.unlockMediaFromGesture();
 
-  try {
-    await state.arEngine.start();
-    dom.arLoading.classList.add('is-hidden');
-    dom.scanGuide.classList.remove('is-hidden');
-  } catch (err) {
-    console.error('[Mundo Mágico AR] Camera/AR error:', err);
-    state.arEngine?.stop();
-    state.arEngine = null;
-    showCameraError(err);
-  }
+  await activateCameraScanner();
 }
 
 function wireEvents() {
@@ -150,8 +195,8 @@ function wireEvents() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.arEngine?.activeSession) {
-      state.arEngine.closeActivePlayback(false);
+    if (!document.hidden) {
+      state.arEngine?.resumeCameraIfNeeded();
     }
   });
 
@@ -165,8 +210,8 @@ async function init() {
 
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('playback');
-  if (urlMode === 'ar' || urlMode === 'videoguide') {
-    state.playbackOverride = urlMode;
+  if (urlMode === 'ar' || urlMode === 'videoguide' || urlMode === 'independent') {
+    state.playbackOverride = urlMode === 'independent' ? 'videoguide' : urlMode;
   }
 
   try {
@@ -174,11 +219,24 @@ async function init() {
     state.catalog = loaded.catalog;
     state.artworks = getActiveArtworks(state.catalog, loaded.isStudioPreview);
 
+    // Check for QR deep-link trigger in URL (?obra=, ?station=, ?estacion=, ?target=)
+    const hasTriggerParam = ['obra', 'station', 'estacion', 'artwork', 'target', 'index'].some((k) =>
+      params.has(k)
+    );
+    if (hasTriggerParam) {
+      const matched = matchArtworkFromTrigger(window.location.href, state.artworks);
+      if (matched) {
+        state.pendingTriggerArtwork = matched;
+        state.pendingTriggerKey = window.location.href.toLowerCase();
+      }
+    }
+
     const colName =
       state.catalog.collection?.name?.es ||
+      state.catalog.collection?.name ||
       state.catalog.project?.name ||
       'La Aldea Mágica — Videoguía';
-    dom.collectionSubtitle.textContent = colName;
+    dom.collectionSubtitle.textContent = typeof colName === 'string' ? colName : colName.es || 'La Aldea Mágica — Videoguía';
     dom.welcomeStatus.textContent = '';
     dom.btnStart.disabled = state.artworks.length === 0;
   } catch (err) {

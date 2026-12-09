@@ -122,16 +122,91 @@ export function getActiveArtworks(catalog, isStudioPreview = false) {
 }
 
 /**
- * Resolves effective playback mode ('ar' | 'videoguide') for a given artwork.
+ * Resolves effective playback mode ('videoguide' | 'ar') for a given artwork.
+ * 'videoguide' (alias: 'independent') = trigger-only decoupled screen playback (default).
+ * 'ar' = spatial 3D tracking anchored to the marker (configurable in AR Studio).
  */
 export function resolvePlaybackMode(artwork, catalog, userOverrideMode = null) {
-  if (userOverrideMode === 'ar' || userOverrideMode === 'videoguide') {
-    return userOverrideMode;
+  const norm = (v) => {
+    if (v === 'ar') return 'ar';
+    if (v === 'videoguide' || v === 'independent' || v === 'trigger') return 'videoguide';
+    return null;
+  };
+  const override = norm(userOverrideMode);
+  if (override) return override;
+
+  const artMode = norm(artwork?.playback?.mode);
+  if (artMode) return artMode;
+
+  const colMode = norm(catalog?.collection?.defaultPlaybackMode);
+  return colMode || 'videoguide';
+}
+
+/**
+ * Matches a decoded QR string or deep-link query parameter to an active station.
+ * Supports:
+ * - URLs with ?obra=<id>, ?station=<id>, ?estacion=<id>, ?artwork=<id>, or ?target=<index>
+ * - Exact artwork.id, artwork.qrCode, or entries in artwork.qrTriggers[]
+ * - Shorthand codes: "ar:<index>", "mmar:<index>", "estacion:<index>"
+ */
+export function matchArtworkFromTrigger(rawValue, artworks) {
+  if (!rawValue || !Array.isArray(artworks) || !artworks.length) return null;
+  const trimmed = String(rawValue).trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+
+  // 1. Direct match against explicit qrCode / qrTriggers / id
+  for (const art of artworks) {
+    if (art.id && art.id.toLowerCase() === lower) return art;
+    if (art.qrCode && String(art.qrCode).trim().toLowerCase() === lower) return art;
+    if (Array.isArray(art.qrTriggers)) {
+      for (const trig of art.qrTriggers) {
+        if (String(trig).trim().toLowerCase() === lower) return art;
+      }
+    }
   }
-  const artMode = artwork?.playback?.mode;
-  if (artMode === 'ar' || artMode === 'videoguide') {
-    return artMode;
+
+  // 2. Parse URL parameters (?obra=, ?station=, ?estacion=, ?artwork=, ?target=, ?index=)
+  try {
+    const parsed = new URL(trimmed, window.location.href);
+    const idParam =
+      parsed.searchParams.get('obra') ||
+      parsed.searchParams.get('station') ||
+      parsed.searchParams.get('estacion') ||
+      parsed.searchParams.get('artwork');
+    if (idParam) {
+      const targetLower = idParam.trim().toLowerCase();
+      const byId = artworks.find((a) => a.id.toLowerCase() === targetLower);
+      if (byId) return byId;
+      if (/^\d+$/.test(targetLower)) {
+        const idx = Number(targetLower);
+        const byIdx = artworks.find((a) => a.targetIndex === idx);
+        if (byIdx) return byIdx;
+      }
+    }
+    const targetParam = parsed.searchParams.get('target') ?? parsed.searchParams.get('index');
+    if (targetParam !== null && /^\d+$/.test(targetParam.trim())) {
+      const idx = Number(targetParam.trim());
+      const byIdx = artworks.find((a) => a.targetIndex === idx);
+      if (byIdx) return byIdx;
+    }
+  } catch {
+    // not a URL; continue shorthand check
   }
-  const colMode = catalog?.collection?.defaultPlaybackMode;
-  return colMode === 'videoguide' ? 'videoguide' : 'ar';
+
+  // 3. Shorthand prefix (e.g. "ar:0", "mmar:3", "estacion:2")
+  const shortMatch = lower.match(/^(?:ar|mmar|obra|station|estacion|target)[:\-_/](\d+)$/);
+  if (shortMatch) {
+    const idx = Number(shortMatch[1]);
+    return artworks.find((a) => a.targetIndex === idx) || null;
+  }
+
+  return null;
+}
+
+export function isAudioOnlyArtwork(artwork) {
+  if (!artwork) return false;
+  if (artwork.mediaType === 'audio') return true;
+  const media = String(artwork.audio || artwork.video || '').toLowerCase();
+  return /\.(mp3|m4a|aac|ogg|wav|opus)(?:[?#].*)?$/.test(media);
 }

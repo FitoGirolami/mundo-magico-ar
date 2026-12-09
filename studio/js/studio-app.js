@@ -170,10 +170,11 @@ function renderArtworkList() {
     title.className = 'artwork-item-title';
     title.textContent = art.title?.es || art.id;
 
-    const modeBadge =
+    const resolvedBadgeMode =
       art.playback?.mode && art.playback.mode !== 'inherit'
-        ? art.playback.mode.toUpperCase()
-        : (state.catalog.collection?.defaultPlaybackMode || 'ar').toUpperCase();
+        ? art.playback.mode
+        : (state.catalog.collection?.defaultPlaybackMode || 'videoguide');
+    const modeBadge = resolvedBadgeMode === 'ar' ? 'AR 3D' : 'FIJO';
 
     const sub = document.createElement('span');
     sub.className = 'artwork-item-sub';
@@ -197,6 +198,7 @@ function syncFormFromArtwork(art) {
   f.video.value = art.video || '';
 
   f.playbackMode.value = art.playback?.mode || 'inherit';
+  if (f.qrCode) f.qrCode.value = art.qrCode || '';
   f.autoplay.checked = art.playback?.autoplay !== false;
   f.loop.checked = art.playback?.loop === true;
   f.startMuted.checked = art.playback?.startMuted !== false;
@@ -310,6 +312,11 @@ function applyFormChanges(event) {
   art.aspectRatioLabel = f.aspectRatioLabel.value.trim() || art.aspectRatioLabel;
   art.targetImage = f.targetImage.value.trim();
   art.video = f.video.value.trim();
+  if (f.qrCode) {
+    const qv = f.qrCode.value.trim();
+    if (qv) art.qrCode = qv;
+    else delete art.qrCode;
+  }
 
   art.playback = {
     mode: f.playbackMode.value || 'inherit',
@@ -589,7 +596,7 @@ function wireEvents() {
     persistDraft();
     renderArtworkList();
     updateQr();
-    showToast(`Modo predeterminado de la colección: ${e.target.value === 'videoguide' ? 'Videoguía' : 'Realidad aumentada'}.`);
+    showToast(`Modo predeterminado de la colección: ${e.target.value === 'ar' ? 'Realidad aumentada espacial (3D)' : 'Independiente del marcador (disparador fijo)'}.`);
   });
 
   dom.form.addEventListener('input', applyFormChanges);
